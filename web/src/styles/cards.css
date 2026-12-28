@@ -1,0 +1,29 @@
+/* Cards in the guide: folding ones, and results. StepCard shares the first rules. */
+.gcard { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.gcard > summary, .step > .stephead { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: var(--r-md); }
+.gcard > summary::-webkit-details-marker { display: none; }
+.gcard > summary:hover, .step > .stephead:hover { background: var(--sunk); }
+.gcard > summary .chev, .stephead .chev { margin-left: auto; color: var(--ink-3); transition: transform .15s; }
+.gcard[open] > summary .chev, .step.open .chev { transform: rotate(180deg); }
+.gcard .gtitle { font-size: 15px; font-weight: 650; }
+.gcard .gbody { padding: 0 16px 14px; }
+
+.card { border-radius: var(--r-md); padding: 12px 14px; display: grid; grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 10px; font-size: 14px; animation: rise .22s ease-out; }
+.card .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.card .ic svg.i { width: 13px; height: 13px; stroke-width: 2.6; }
+.card .t { font-weight: 650; align-self: center; display: flex; gap: 8px; align-items: baseline; }
+.card .t .count { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.card .d { grid-column: 2; color: var(--ink-2); }
+.card.good { background: var(--go-soft); }
+.card.good .ic { background: var(--go); color: var(--go-ink); }
+.card.bad { background: var(--warn-soft); border: 1px solid var(--warn-line); }
+.card.bad .ic { background: var(--warn-fill); color: #0c322c; }
+.card.ask { background: var(--sunk); border: 1px solid var(--line); }
+.card.ask .ic { background: var(--ink); color: var(--surface); }
+.card.ask .row { grid-column: 2; margin-top: 8px; }
+.card .output { grid-column: 1 / -1; margin: 8px 0 0; max-height: 28vh; overflow: auto; background: var(--surface);
+  border: 1px solid var(--warn-line); padding: 10px 12px; border-radius: var(--r-sm); font: 12.5px/1.5 var(--mono);
+  white-space: pre-wrap; color: var(--ink); }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }

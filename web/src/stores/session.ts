@@ -1,0 +1,220 @@
+import { defineStore } from "pinia";
+import { ref, shallowRef } from "vue";
+import { api, ApiError } from "@/api/client";
+import type { Action, ChapterView, LabState } from "@/api/types";
+import { chapterName, failedCheck, trackDone } from "@/lib/chapters";
+import { nextScreen } from "@/lib/flow";
+import { useEditors } from "./editors";
+import { useGuide } from "./guide";
+import { useLab } from "./lab";
+import { usePreferences } from "./preferences";
+import { useProgress } from "./progress";
+
+export type Screen =
+  | { name: "lobby" }
+  | { name: "cover" }
+  | { name: "complete"; chapter: ChapterView; wholeTrack: boolean };
+
+export interface Notice {
+  title: string;
+  detail: string;
+}
+
+const BUSY_POLL_MS = 2_000;
+const IDLE_POLL_MS = 5_000;
+const NOTICE_MS = 10_000;
+
+/**
+ * Drives the page: follows the lab, starts moves and decides which screen the
+ * student sees. Components call this; the other stores only hold state.
+ */
+export const useSession = defineStore("session", () => {
+  const lab = useLab();
+  const guide = useGuide();
+  const editors = useEditors();
+  const progress = useProgress();
+  const preferences = usePreferences();
+
+  const screen = shallowRef<Screen | null>(null);
+  const notice = shallowRef<Notice | null>(null);
+  /** Why a click had no effect. */
+  const error = ref("");
+  /** The chapter the student asked to skip to, waiting for a yes. */
+  const skipTarget = ref<number | null>(null);
+
+  // -- following the lab ----------------------------------------------------
+
+  // This tab started the move, so it follows the lab even from an older chapter.
+  let ownMove = false;
+  let queue: Promise<void> = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** One at a time and in order, so an old answer never overwrites a newer one. */
+  function refresh(): Promise<void> {
+    queue = queue.then(sync).catch(() => {}); // lab.connection tells the student
+    return queue;
+  }
+
+  async function sync(): Promise<void> {
+    const prev = lab.state;
+    const next = await lab.fetchState();
+    lab.accept(next);
+    document.title = next.title;
+
+    const moved = !!prev && prev.current !== next.current;
+    if (next.chapters.length) {
+      const follow = ownMove || guide.chapter?.index === prev?.current;
+      if (!guide.chapter || (moved && follow)) await guide.load(next.current);
+    } else if (!progress.openLabSeen()) {
+      progress.markOpenLabSeen();
+      preferences.foldGuide(true);
+    }
+    // A cover still open from before the move belongs to the old chapter.
+    if (moved && screen.value?.name === "cover") screen.value = null;
+    if (next.busy) return;
+
+    ownMove = false;
+    if (next.last && next.last.finished !== prev?.last?.finished) finished(next, !!prev);
+    await showNextScreen(prev, next);
+  }
+
+  function finished(state: LabState, seenHappening: boolean): void {
+    const check = failedCheck(state);
+    if (check && guide.readingCurrent) {
+      if (progress.recordFailure(state.current, guide.step, check.key)) guide.openStep(guide.step);
+    } else if (state.last!.ok && state.last!.action === "check") {
+      const passed = state.completed.at(-1);
+      if (passed !== undefined) progress.clearFailures(passed);
+    }
+    if (seenHappening && state.last!.ok) announce(state);
+  }
+
+  function announce(state: LabState): void {
+    const chapter = state.chapters[state.current];
+    const n = state.current + 1;
+    if (!chapter) return;
+    if (state.last!.action === "skip") {
+      notice.value = { title: `Skipped to chapter ${n}`, detail: chapterName(chapter) };
+    } else if (state.last!.action === "enter") {
+      const then = chapter.check ? "press Check my work." : "move on.";
+      notice.value = { title: `Chapter ${n} is ready`, detail: `Work through the steps, then ${then}` };
+    } else {
+      return; // a passed chapter gets its own screen
+    }
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice.value = null), NOTICE_MS);
+  }
+
+  async function showNextScreen(prev: LabState | null, state: LabState): Promise<void> {
+    const next = nextScreen(prev, state, {
+      open: screen.value !== null,
+      readingCurrent: guide.readingCurrent,
+      lobbySeen: progress.lobbySeen(),
+      coverSeen: progress.coverSeen(state.current),
+    });
+    if (next?.name === "complete") {
+      const chapter = await lab.track(api.chapter(next.chapter));
+      const wholeTrack = trackDone(state) && next.chapter === state.chapters.length - 1;
+      screen.value = { name: "complete", chapter, wholeTrack };
+    } else if (next) {
+      screen.value = next;
+    }
+  }
+
+  async function loop(): Promise<void> {
+    if (!document.hidden || lab.busy) await refresh();
+    clearTimeout(timer);
+    const soon = lab.busy || lab.connection === "lost";
+    timer = setTimeout(() => void loop(), soon ? BUSY_POLL_MS : IDLE_POLL_MS);
+  }
+
+  function start(): void {
+    void loop();
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void loop();
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (!editors.dirty()) return;
+      void editors.flush();
+      e.preventDefault(); // the browser asks before it drops unsaved work
+    });
+  }
+
+  // -- what the student does ------------------------------------------------
+
+  async function run(action: Action, target?: number): Promise<void> {
+    if (!lab.state) return;
+    error.value = "";
+    notice.value = null;
+    let problem = "";
+    try {
+      await editors.flush(); // the check must see what the student just typed
+      await lab.track(api.move(action, lab.state.current, target));
+      ownMove = true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 401) problem = e.message[0]!.toUpperCase() + e.message.slice(1) + ".";
+      else if (!(e instanceof ApiError)) problem = "Your lab did not answer. Try again in a moment.";
+    }
+    // Also after a refusal: it means this page was behind.
+    await loop();
+    if (problem) {
+      error.value = problem;
+      preferences.foldGuide(false);
+    }
+  }
+
+  /** Read a chapter, or ask to skip to one that is still ahead. */
+  async function goTo(index: number): Promise<void> {
+    if (!lab.state) return;
+    screen.value = null; // the header stays reachable above the full screens
+    if (index > lab.state.readable) {
+      askSkip(index);
+      return;
+    }
+    skipTarget.value = null;
+    error.value = "";
+    try {
+      await guide.load(index);
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 401) error.value = `Chapter ${index + 1} could not be opened.`;
+    }
+  }
+
+  function askSkip(index: number): void {
+    if (lab.busy) return;
+    skipTarget.value = index;
+    preferences.foldGuide(false);
+  }
+  function answerSkip(yes: boolean): void {
+    const target = skipTarget.value;
+    skipTarget.value = null;
+    if (yes && target !== null) void run("skip", target);
+  }
+
+  function showCover(): void {
+    screen.value = { name: "cover" };
+  }
+  function showCoverOnce(): void {
+    if (guide.readingCurrent && !progress.coverSeen(guide.chapter!.index)) showCover();
+  }
+  function leaveLobby(): void {
+    progress.markLobbySeen();
+    screen.value = null;
+    showCoverOnce();
+  }
+  function leaveCover(): void {
+    if (guide.chapter) progress.markCoverSeen(guide.chapter.index);
+    screen.value = null;
+    if (guide.readingCurrent && !lab.state!.entered && !lab.busy) void run("enter");
+  }
+  function leaveComplete(): void {
+    screen.value = null;
+    showCoverOnce();
+  }
+
+  return {
+    screen, notice, error, skipTarget,
+    start, run, goTo, askSkip, answerSkip, showCover, leaveLobby, leaveCover, leaveComplete,
+  };
+});

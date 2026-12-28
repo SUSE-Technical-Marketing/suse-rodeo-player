@@ -1,0 +1,2 @@
+#!/bin/bash
+[ -e "$HOME/solved" ] || { echo "FAIL: no mark found in the lab"; exit 1; }

@@ -1,0 +1,239 @@
+// Package track reads a rodeo track: its chapters, their tabs and scripts, and
+// the text of each, ready for the page.
+package track
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Kind is one of a chapter's scripts.
+type Kind string
+
+// The scripts a chapter can have, as <kind>-<host> beside its text.
+const (
+	Setup   Kind = "setup"
+	Check   Kind = "check"
+	Solve   Kind = "solve"
+	Cleanup Kind = "cleanup"
+)
+
+var kinds = []Kind{Setup, Check, Solve, Cleanup}
+
+// Tab is one tab a chapter asks for.
+type Tab struct {
+	Title    string
+	Type     string // "service", "terminal" or "code"
+	Hostname string
+	Port     *int
+	Path     string
+}
+
+// Chapter is one NN-slug folder of a track.
+type Chapter struct {
+	Index      int
+	Dir        string // the folder's name
+	Path       string // where it is
+	Slug       string
+	Title      string
+	Teaser     string
+	Difficulty string
+	Tabs       []Tab
+	Body       string
+	Scripts    map[Kind]string
+}
+
+// Has reports whether the chapter brings this script.
+func (c *Chapter) Has(kind Kind) bool { return c.Scripts[kind] != "" }
+
+var (
+	chapterDir = regexp.MustCompile(`^\d+-[a-z0-9][a-z0-9-]*$`)
+	fence      = regexp.MustCompile(`(?m)^---\s*$`)
+	quotedLine = regexp.MustCompile(`^([A-Za-z_][\w-]*): "(.*)"\s*$`)
+	unicodeEsc = regexp.MustCompile(`\\U[0-9a-fA-F]{8}|\\u[0-9a-fA-F]{4}`)
+)
+
+// Load returns the track's chapters in the order of their folder names, with
+// the scripts they have for host. No chapters is an error unless allowEmpty.
+func Load(dir, host string, allowEmpty bool) ([]Chapter, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var chapters []Chapter
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		text := filepath.Join(path, "assignment.md")
+		if !chapterDir.MatchString(e.Name()) || !isFile(text) {
+			continue
+		}
+		c, err := loadChapter(text)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", text, err)
+		}
+		c.Index, c.Dir, c.Path = len(chapters), e.Name(), path
+		if c.Slug == "" {
+			_, c.Slug, _ = strings.Cut(e.Name(), "-")
+		}
+		if c.Title == "" {
+			c.Title = e.Name()
+		}
+		for _, k := range kinds {
+			if script := filepath.Join(path, string(k)+"-"+host); isFile(script) {
+				c.Scripts[k] = script
+			}
+		}
+		chapters = append(chapters, *c)
+	}
+	if chapters == nil && !allowEmpty {
+		return nil, fmt.Errorf("no NN-slug/assignment.md chapters under %s", dir)
+	}
+	return chapters, nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func loadChapter(path string) (*Chapter, error) {
+	raw, err := os.ReadFile(path) //nolint:gosec // a chapter of the configured track
+	if err != nil {
+		return nil, err
+	}
+	meta, body, err := split(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(string(raw)))
+	if err != nil {
+		return nil, err
+	}
+	c := &Chapter{
+		Slug: meta.text("slug"), Title: meta.text("title"), Teaser: meta.text("teaser"),
+		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind]string{},
+	}
+	for _, t := range meta.list("tabs") {
+		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path")}
+		if port := t.text("port"); port != "" {
+			n, err := strconv.Atoi(port)
+			if err != nil {
+				return nil, fmt.Errorf("tab %q: port %q is not a number", tab.Title, port)
+			}
+			tab.Port = &n
+		}
+		c.Tabs = append(c.Tabs, tab)
+	}
+	return c, nil
+}
+
+// split separates the front matter from the chapter's text.
+func split(text string) (mapping, string, error) {
+	if !strings.HasPrefix(text, "---") {
+		return mapping{}, text, nil
+	}
+	parts := fence.Split(text, 3)
+	if len(parts) < 3 {
+		return mapping{}, "", errors.New("the front matter has no end")
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(parts[1]), &doc); err != nil {
+		if yaml.Unmarshal([]byte(repair(parts[1])), &doc) != nil {
+			return mapping{}, "", err
+		}
+	}
+	meta := mapping{}
+	if len(doc.Content) > 0 {
+		meta.node = doc.Content[0]
+	}
+	return meta, strings.TrimLeft(parts[2], "\n"), nil
+}
+
+// repair makes front matter from rmstory loadable. It writes
+//
+//	title: "<span id="assignment.7" ...>...</span>"
+//
+// with bare double quotes inside double quotes, which is not YAML. Such lines
+// get single quotes, and the escapes that double quotes would have decoded.
+func repair(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		m := quotedLine.FindStringSubmatch(line)
+		if m == nil || !strings.Contains(m[2], `"`) {
+			continue
+		}
+		inner := unicodeEsc.ReplaceAllStringFunc(m[2], func(esc string) string {
+			n, _ := strconv.ParseUint(esc[2:], 16, 32) // the pattern allows nothing else
+			return string(rune(n))                     //nolint:gosec // an impossible one becomes U+FFFD
+		})
+		lines[i] = m[1] + ": '" + strings.ReplaceAll(inner, "'", "''") + "'"
+	}
+	return strings.Join(lines, "\n")
+}
+
+// mapping reads a YAML mapping loosely: authors write a port with or without
+// quotes, repeat a key, or leave one empty, and the track still loads.
+type mapping struct{ node *yaml.Node }
+
+func (m mapping) get(key string) *yaml.Node {
+	if m.node == nil || m.node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := len(m.node.Content) - 2; i >= 0; i -= 2 { // the last one wins
+		if m.node.Content[i].Value == key {
+			return resolve(m.node.Content[i+1])
+		}
+	}
+	return nil
+}
+
+func resolve(n *yaml.Node) *yaml.Node {
+	if n.Kind == yaml.AliasNode {
+		return n.Alias
+	}
+	return n
+}
+
+func (m mapping) text(key string) string {
+	n := m.get(key)
+	if n == nil || n.Kind != yaml.ScalarNode || n.Tag == "!!null" {
+		return ""
+	}
+	return n.Value
+}
+
+func (m mapping) list(key string) []mapping {
+	n := m.get(key)
+	if n == nil || n.Kind != yaml.SequenceNode {
+		return nil
+	}
+	out := make([]mapping, 0, len(n.Content))
+	for _, item := range n.Content {
+		out = append(out, mapping{resolve(item)})
+	}
+	return out
+}
+
+// Expectations reads what each chapter's check must do before its solve:
+// "pass", "fail" or "any", by folder name.
+func Expectations(path string) (map[string]string, error) {
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		FirstCheck map[string]string `yaml:"first_check"`
+	}
+	if err := yaml.Unmarshal(raw, &file); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for chapter, want := range file.FirstCheck {
+		if want != "pass" && want != "fail" && want != "any" {
+			return nil, fmt.Errorf("%s: first_check must be pass, fail or any, not %q", chapter, want)
+		}
+	}
+	return file.FirstCheck, nil
+}

@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+      - name: Lint, types and unit tests
+        run: mise run check
+      - name: Install Chromium
+        run: cd web && bunx playwright install --with-deps chromium
+      - name: The page in a browser
+        run: mise run e2e
+      - name: A whole lab host (Caddy, sign-in, terminal, SSH)
+        # Ubuntu keeps ordinary users out of namespaces; the tests build theirs without root.
+        run: |
+          sudo apt-get install -y openssh-server uidmap iproute2
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          mise run integration

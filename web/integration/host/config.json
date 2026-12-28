@@ -1,0 +1,48 @@
+{
+  "track_dir": "@OUT@/track",
+  "state_dir": "@OUT@/state",
+  "title": "SUSE Virtualization Rodeo",
+  "listen": "127.0.0.1",
+  "port": 8680,
+  "sandbox_id": "",
+  "tab_urls": {
+    "8443": "https://hv.127-0-0-1.sslip.io/",
+    "30002": "https://rancher.127-0-0-1.sslip.io/"
+  },
+  "check_timeout": 120,
+  "probes": {
+    "8443": "https://192.168.122.10:443/",
+    "30002": "https://192.168.122.9:30002/",
+    "terminal": "http://127.0.0.1:7681/terminal/",
+    "editor": "http://127.0.0.1:7682/files/healthz"
+  },
+  "terminal_url": "/terminal/",
+  "files_url": "/files",
+  "track": true,
+  "guide_url": "",
+  "lab_tabs": [
+    {
+      "title": "SUSE Virtualization (Harvester)",
+      "type": "service",
+      "port": 8443
+    },
+    {
+      "title": "SUSE Rancher Prime",
+      "type": "service",
+      "port": 30002
+    },
+    {
+      "title": "Terminal",
+      "type": "terminal"
+    }
+  ],
+  "credentials_file": "@OUT@/credentials.json",
+  "auth_file": "@OUT@/auth.json",
+  "kubeconfig": "",
+  "hosts": {
+    "player": "127-0-0-1.sslip.io",
+    "hv": "hv.127-0-0-1.sslip.io",
+    "rancher": "rancher.127-0-0-1.sslip.io"
+  },
+  "home": "/srv/student"
+}

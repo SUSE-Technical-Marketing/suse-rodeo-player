@@ -1,0 +1,484 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
+)
+
+const (
+	playerName = "lab.example"
+	hvName     = "hv.lab.example"
+	raName     = "rancher.lab.example"
+	token      = "the-token"
+)
+
+type lab struct {
+	*server
+	t   *testing.T
+	dir string
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ptr(n int) *int { return &n }
+
+// newLab has three chapters: two with a check that wants the file ok-N, and one
+// without. change edits the configuration, and the lab's folder, first.
+func newLab(t *testing.T, change func(dir string, c *config.Config)) *lab {
+	t.Helper()
+	dir := t.TempDir()
+	for n, name := range []string{"01-one", "02-two", "03-three"} {
+		n++
+		chapter := dir + "/track/" + name
+		write(t, chapter+"/assignment.md", fmt.Sprintf(`---
+title: "<span id="a.%d" lang="en">Chapter %d</span>"
+tabs:
+- {title: Harvester, type: service, port: 8443}
+- {title: Terminal, type: terminal}
+- {title: Files, type: code, hostname: kvm-host, path: ~/app}
+---
+Hello [[ Instruqt-Var key="PW" hostname="kvm-host" ]]
+`, n, n))
+		if n < 3 {
+			write(t, chapter+"/setup-kvm-host", "#!/bin/bash\necho secret-password\n")
+			write(t, chapter+"/check-kvm-host", fmt.Sprintf("#!/bin/bash\n[ -e \"$HOME/ok-%d\" ] || { echo \"FAIL: do chapter %d\"; exit 1; }\n", n, n))
+			write(t, chapter+"/solve-kvm-host", fmt.Sprintf("#!/bin/bash\ntouch \"$HOME/ok-%d\"\n", n))
+		}
+	}
+	c := &config.Config{
+		TrackDir: dir + "/track", StateDir: dir + "/state", Home: dir, Host: "kvm-host", Track: true, CheckTimeout: 60, Title: "A <b> lab",
+		TerminalURL: "/terminal/", FilesURL: "/files", TabURLs: map[string]string{"8443": "https://hv.lab.example/"},
+	}
+	if change != nil {
+		change(dir, c)
+	}
+	page := fstest.MapFS{
+		"index.html": {Data: []byte("<title>{{TITLE}}</title>")}, "index-1.js": {Data: []byte("js")}, "font.woff2": {Data: []byte("wOF2")},
+		".hidden": {}, "sub/x.js": {},
+	}
+	s, err := newServer(c, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &lab{s, t, dir}
+}
+
+func withLogin(dir string, c *config.Config) {
+	c.AuthFile = dir + "/auth.json"
+	c.Hosts = map[string]string{"player": playerName, "hv": hvName, "rancher": raName}
+	if err := os.WriteFile(c.AuthFile, fmt.Appendf(nil, `{"secret": "%064x", "token": "%s"}`, 7, token), 0o600); err != nil {
+		panic(err)
+	}
+}
+
+type answer struct {
+	*httptest.ResponseRecorder
+	t *testing.T
+}
+
+func (a answer) json() (v map[string]any) {
+	a.t.Helper()
+	if err := json.Unmarshal(a.Body.Bytes(), &v); err != nil {
+		a.t.Fatalf("%s: %v", a.Body, err)
+	}
+	return v
+}
+
+func (l *lab) do(method, target, body string, headers ...string) answer {
+	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	for i := 0; i < len(headers); i += 2 {
+		r.Header.Add(headers[i], headers[i+1])
+	}
+	w := httptest.NewRecorder()
+	l.ServeHTTP(w, r)
+	return answer{w, l.t}
+}
+
+func (l *lab) get(path string) answer { return l.do("GET", path, "") }
+
+func (l *lab) post(path, body string) answer { return l.do("POST", path, body, "X-Rodeo-Player", "1") }
+
+func (l *lab) wantStatus(want int, a answer) answer {
+	l.t.Helper()
+	if a.Code != want {
+		l.t.Errorf("status %d, want %d: %.200s", a.Code, want, a.Body)
+	}
+	return a
+}
+
+// moves starts a move and returns the state after it.
+func (l *lab) moves(action, body string) stateView {
+	l.t.Helper()
+	l.wantStatus(202, l.post("/api/"+action, body))
+	for range 400 {
+		if s := l.state(); s.Busy == nil {
+			return s
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	l.t.Fatal("still busy")
+	return stateView{}
+}
+
+func TestPageAndItsFiles(t *testing.T) {
+	l := newLab(t, nil)
+	page := l.wantStatus(200, l.get("/"))
+	if got := page.Body.String(); got != "<title>A &lt;b&gt; lab</title>" {
+		t.Error(got)
+	}
+	if p := page.Header().Get("Content-Security-Policy"); !strings.Contains(p, "default-src 'self'") || strings.Contains(p, "script-src") {
+		t.Error(p)
+	}
+	if a := l.wantStatus(200, l.get("/static/index-1.js")); a.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || !strings.Contains(a.Header().Get("Cache-Control"), "max-age") {
+		t.Error(a.Header())
+	}
+	for _, path := range []string{"/static/", "/static/.hidden", "/static/index.html", "/static/sub/x.js", "/static/../index-1.js", "/static/none.js", "/nothing", "/api/chapter/x", "/api/chapter/-1"} {
+		l.wantStatus(404, l.get(path))
+	}
+	l.wantStatus(405, l.do("PUT", "/", ""))
+	if _, err := New(l.cfg, fstest.MapFS{}); err == nil || !strings.Contains(err.Error(), "without the page") {
+		t.Error(err)
+	}
+}
+
+func TestTrackImagesAndNothingElse(t *testing.T) {
+	l := newLab(t, func(dir string, _ *config.Config) {
+		write(t, dir+"/track/assets/logos/suse.svg", "<svg/>")
+		write(t, dir+"/track/assets/notes.txt", "")
+		write(t, dir+"/track/outside.png", "")
+		if err := os.Symlink("../outside.png", dir+"/track/assets/link.png"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	a := l.wantStatus(200, l.get("/assets/logos/suse.svg"))
+	if a.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(a.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Error(a.Header())
+	}
+	for _, path := range []string{"notes.txt", "..%2Foutside.png", "%2E%2E/outside.png", "link.png", "none.png", "logos", ""} {
+		l.wantStatus(404, l.get("/assets/"+path))
+	}
+}
+
+func TestStateBeforeAnything(t *testing.T) {
+	s := newLab(t, nil).get("/api/state").json()
+	for key, want := range map[string]any{
+		"current": 0., "entered": false, "completed": []any{}, "skipped": []any{}, "readable": 0., "busy": nil, "busy_seconds": 0.,
+		"busy_script": nil, "last": nil, "guide_url": "", "credentials": false, "title": "A <b> lab",
+		"tabs": []any{
+			map[string]any{"index": 0., "title": "Harvester", "type": "service", "url": "https://hv.lab.example/"},
+			map[string]any{"index": 1., "title": "Terminal", "type": "terminal", "url": "/terminal/"},
+			map[string]any{"index": 2., "title": "Files", "type": "code", "url": "/files?machine=&root=~%2Fapp"},
+		},
+	} {
+		if got, ok := s[key]; !ok || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v", key, got)
+		}
+	}
+	first := s["chapters"].([]any)[0]
+	if want := map[string]any{"index": 0., "title": "Chapter 1", "check": true, "number": nil, "name": "Chapter 1", "difficulty": ""}; !reflect.DeepEqual(first, want) {
+		t.Error(first)
+	}
+}
+
+func TestChapters(t *testing.T) {
+	l := newLab(t, nil)
+	if err := l.runner.SetVariables(map[string]string{"PW": "<pw&>"}); err != nil {
+		t.Fatal(err)
+	}
+	c := l.wantStatus(200, l.get("/api/chapter/0")).json()
+	if body := fmt.Sprint(c["body"]); !strings.Contains(body, "&lt;pw&amp;&gt;</code>") {
+		t.Error(body)
+	}
+	if len(c["sections"].([]any)) != 1 || len(c["steps"].([]any)) != 1 || len(c["tabs"].([]any)) != 3 || c["teaser"] != "" {
+		t.Error(c)
+	}
+	l.wantStatus(404, l.get("/api/chapter/1")) // no reading ahead
+}
+
+func TestMoves(t *testing.T) {
+	l := newLab(t, nil)
+	if s := l.moves("check", ""); s.Last.OK || !strings.Contains(s.Last.Message, "setup has not passed") {
+		t.Errorf("%+v", s.Last)
+	}
+	s := l.moves("enter", "{}")
+	if raw, _ := json.Marshal(s); !s.Entered || !s.Last.OK || strings.Contains(string(raw), "secret-password") || strings.Contains(string(raw), "output") {
+		t.Errorf("%s", raw)
+	}
+	s = l.moves("check", `{"chapter": 0}`)
+	if s.Current != 0 || s.Last.OK || *s.Last.Scripts[0].Output != "FAIL: do chapter 1\n" {
+		t.Errorf("%+v", s.Last)
+	}
+	write(t, l.dir+"/ok-1", "")
+	if s = l.moves("check", ""); s.Current != 1 || !s.Entered || !slices.Equal(s.Completed, []int{0}) {
+		t.Errorf("%+v", s)
+	}
+	if s = l.moves("skip", `{"target": 2}`); s.Current != 2 || !slices.Equal(s.Skipped, []int{1}) {
+		t.Errorf("%+v", s)
+	}
+	// A browser tab left behind on an older chapter cannot move the lab.
+	if e := l.wantStatus(409, l.post("/api/next", `{"chapter": 1}`)).json(); e["error"] != "your lab is on chapter 3 now" {
+		t.Error(e)
+	}
+	if s = l.moves("next", `{"chapter": 2}`); s.Last.Message != "track complete" {
+		t.Errorf("%+v", s.Last)
+	}
+}
+
+func TestMovesThatAreRefused(t *testing.T) {
+	l := newLab(t, nil)
+	l.wantStatus(403, l.do("POST", "/api/enter", ""))
+	l.wantStatus(404, l.post("/api/back", `{"target": 0}`))
+	for _, c := range [][2]string{{"skip", "{}"}, {"enter", "3"}, {"enter", `{"chapter": "x"}`}, {"enter", "{"}, {"enter", `{"x": "` + strings.Repeat("x", 2000) + `"}`}} {
+		l.wantStatus(400, l.post("/api/"+c[0], c[1]))
+	}
+}
+
+func TestOneMoveAtATime(t *testing.T) {
+	l := newLab(t, func(dir string, _ *config.Config) {
+		write(t, dir+"/track/02-two/setup-kvm-host", "#!/bin/bash\nuntil [ -e \"$HOME/go\" ]; do sleep .02; done\n")
+		write(t, dir+"/ok-1", "")
+	})
+	l.moves("enter", "")
+	l.wantStatus(202, l.post("/api/check", ""))
+	l.wantStatus(409, l.post("/api/check", ""))
+	// The check passed: the same move is on the next chapter's setup.
+	for range 200 {
+		if r := l.state().BusyScript; r != nil && r.Kind == "setup" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(600 * time.Millisecond)
+	s := l.state()
+	if *s.Busy != "check" || s.BusyScript.Chapter != 1 || s.BusyScript.Kind != "setup" || s.BusySeconds != 1 || s.Current != 0 {
+		t.Errorf("%+v %+v", s, s.BusyScript)
+	}
+	write(t, l.dir+"/go", "")
+	l.settle()
+	if s := l.state(); s.Current != 1 || s.BusySeconds != 0 || s.BusyScript != nil {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestALabWithoutChapters(t *testing.T) {
+	l := newLab(t, func(dir string, c *config.Config) {
+		c.TrackDir, c.Track, c.GuideURL, c.CredentialsFile = dir+"/empty", false, "https://guide.example/", dir+"/credentials.json"
+		c.LabTabs = []config.LabTab{{Title: "Rancher", Port: ptr(8443)}, {Title: "Terminal", Type: "terminal"}}
+		write(t, dir+"/empty/README.md", "")
+		write(t, dir+"/credentials.json", `[{"label": "Rancher", "user": "admin", "password": "pw"}]`)
+	})
+	s := l.state()
+	if s.Chapters == nil || len(s.Chapters) != 0 || s.GuideURL == "" || !s.Credentials || len(s.Tabs) != 2 || s.Tabs[0].URL != "https://hv.lab.example/" {
+		t.Errorf("%+v", s)
+	}
+	if got := l.get("/api/credentials").Body.String(); got != `{"credentials":[{"label":"Rancher","user":"admin","password":"pw"}]}` {
+		t.Error(got)
+	}
+	if h := l.health.get(); h.Setup != "done" || len(h.Items) != 2 {
+		t.Errorf("%+v", h)
+	}
+	for _, action := range []string{"enter", "check", "next"} {
+		l.wantStatus(409, l.post("/api/"+action, ""))
+	}
+	l.wantStatus(404, l.get("/api/chapter/0"))
+	write(t, l.dir+"/credentials.json", "not json")
+	if got := l.get("/api/credentials").Body.String(); got != `{"credentials":[]}` {
+		t.Error(got)
+	}
+}
+
+func TestTabAddresses(t *testing.T) {
+	l := newLab(t, func(dir string, c *config.Config) {
+		write(t, dir+"/track/01-one/assignment.md", "no tabs")
+		tab := func(kind, host, path string) config.LabTab {
+			return config.LabTab{Type: kind, Port: ptr(8443), Hostname: host, Path: path}
+		}
+		c.LabTabs = []config.LabTab{
+			tab("service", "", "/gitea/x?y=1"), tab("service", "", "/"), tab("service", "", "//evil.example/x"), tab("service", "", `/a"onload=x`),
+			tab("code", "sles@192.168.122.9", "/srv/www"), tab("code", "", ""), tab("code", "-oProxyCommand=x", "/"),
+			{Type: "service", Port: ptr(1)}, {Type: "service"}, {Type: "website"},
+		}
+	})
+	want := []string{
+		"https://hv.lab.example/gitea/x?y=1", "https://hv.lab.example/", "https://hv.lab.example/", "https://hv.lab.example/",
+		"/files?machine=sles%40192.168.122.9&root=%2Fsrv%2Fwww", "/files?machine=&root=%2F", "", "", "", "",
+	}
+	for i, tab := range l.tabs(0) {
+		if tab.URL != want[i] {
+			t.Errorf("tab %d: %q, want %q", i, tab.URL, want[i])
+		}
+	}
+	l.cfg.FilesURL = ""
+	if got := l.tabs(0)[4].URL; got != "" {
+		t.Error("no files service, yet", got)
+	}
+}
+
+func TestHealth(t *testing.T) {
+	l := newLab(t, func(_ string, c *config.Config) {
+		c.Probes = map[string]string{"8443": "https://10.0.0.10/down", "terminal": "http://127.0.0.1:7681/", "editor": ""}
+	})
+	var probes atomic.Int32
+	l.health.probe = func(url string) bool { probes.Add(1); return !strings.HasSuffix(url, "down") }
+	for range 2 { // the second comes from the first
+		if got := l.get("/api/health").Body.String(); got != `{"checked":true,"ready":false,"items":[{"name":"Harvester","ok":false},{"name":"Terminal","ok":true},{"name":"Files","ok":null}],"setup":"waiting","chapter":0}` {
+			t.Error(got)
+		}
+	}
+	if probes.Load() != 2 {
+		t.Error("probed", probes.Load())
+	}
+	l.cfg.Probes = nil
+	if h := l.health.look(); h.Checked || h.Ready {
+		t.Errorf("%+v", h)
+	}
+}
+
+func TestProbe(t *testing.T) {
+	status := 200
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+	for code, want := range map[int]bool{200: true, 401: true, 404: true, 500: false, 503: false} {
+		if status = code; probe(s.URL) != want {
+			t.Error(code)
+		}
+	}
+	s.Close()
+	if probe(s.URL) || probe(":") {
+		t.Error("nothing answers there")
+	}
+}
+
+func TestListenOnLoopbackOnly(t *testing.T) {
+	for _, host := range []string{"0.0.0.0", "", "192.0.2.1", "example.com"} {
+		if l, err := Listen(host, 0); err == nil {
+			_ = l.Close()
+			t.Errorf("listens on %q", host)
+		}
+	}
+	l, err := Listen("127.0.0.1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = l.Close()
+}
+
+// ask makes a request to one of the lab's names.
+func (l *lab) ask(host, path, cookie string, headers ...string) answer {
+	headers = append(headers, "X-Forwarded-Host", host)
+	if cookie != "" {
+		headers = append(headers, "Cookie", cookie)
+	}
+	return l.do("GET", path, "", headers...)
+}
+
+func (l *lab) cookie(a answer) string {
+	l.t.Helper()
+	raw := a.Header().Get("Set-Cookie")
+	for _, part := range []string{"rodeo_player=", "Path=/", "Max-Age=86400", "HttpOnly", "Secure", "SameSite=Lax"} {
+		if !strings.Contains(raw, part) {
+			l.t.Fatalf("cookie %q lacks %s", raw, part)
+		}
+	}
+	if strings.Contains(raw, "Domain") {
+		l.t.Error("the cookie would reach other labs")
+	}
+	value, _, _ := strings.Cut(raw, ";")
+	return value
+}
+
+func (l *lab) location(a answer, host, path string) url.Values {
+	l.t.Helper()
+	u, err := url.Parse(l.wantStatus(302, a).Header().Get("Location"))
+	if err != nil || u.Host != host || u.Path != path || a.Header().Get("Referrer-Policy") != "no-referrer" {
+		l.t.Fatalf("goes to %v: %v", u, err)
+	}
+	return u.Query()
+}
+
+func TestTheLock(t *testing.T) {
+	l := newLab(t, withLogin)
+	for _, path := range []string{"/", "/api/state", "/static/index-1.js", "/assets/x.png", "/_auth", "/enter", "/enter?t=nope", "/auth/hop?to=hv", "/.rodeo/auth?ticket=1.a"} {
+		if a := l.wantStatus(401, l.ask(playerName, path, "")); a.Header().Get("Set-Cookie") != "" || !strings.Contains(a.Body.String(), "needs its link") {
+			t.Error(path, a.Header())
+		}
+	}
+	l.wantStatus(200, l.ask(playerName, "/healthz", ""))
+	if e := l.wantStatus(401, l.post("/api/enter", "")).json(); e["error"] == "" {
+		t.Error(e)
+	}
+	in := l.ask(playerName, "/enter?t="+token, "")
+	l.location(in, "", "/")
+	cookie := l.cookie(in)
+	l.wantStatus(200, l.ask(playerName, "/api/state", cookie))
+	l.wantStatus(200, l.ask(playerName, "/_auth", cookie))
+	l.wantStatus(200, l.ask("LAB.example:443", "/_auth", cookie))
+	l.wantStatus(202, l.do("POST", "/api/enter", "", "X-Rodeo-Player", "1", "Cookie", cookie))
+	l.settle()
+}
+
+// settle waits for the move that was just started.
+func (l *lab) settle() {
+	for l.state().Busy != nil {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestTheHopToAProduct(t *testing.T) {
+	l := newLab(t, withLogin)
+	player := l.cookie(l.ask(playerName, "/enter?t="+token, ""))
+
+	hop := l.location(l.ask(hvName, "/_auth", "", "X-Forwarded-Uri", "/dashboard/x?a=b&c=%20"), playerName, "/auth/hop")
+	l.wantStatus(401, l.ask(playerName, "/auth/hop?"+hop.Encode(), ""))
+	back := l.location(l.ask(playerName, "/auth/hop?"+hop.Encode(), player), hvName, "/.rodeo/auth")
+	l.wantStatus(401, l.ask(raName, "/.rodeo/auth?"+back.Encode(), ""))
+	done := l.wantStatus(302, l.ask(hvName, "/.rodeo/auth?"+back.Encode(), ""))
+	if to := done.Header().Get("Location"); to != "/dashboard/x?a=b&c=%20" {
+		t.Error(to)
+	}
+	hv := l.cookie(done)
+	l.wantStatus(200, l.ask(hvName, "/_auth", hv))
+	l.wantStatus(302, l.ask(raName, "/_auth", hv))
+	l.wantStatus(401, l.ask(playerName, "/api/state", hv))
+
+	for _, to := range []string{"player", "evil.example", ""} {
+		l.wantStatus(401, l.ask(playerName, "/auth/hop?to="+to, player))
+	}
+	for _, away := range []string{"//evil.example/", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "https://evil.example", "", "/é"} {
+		back.Set("r", away)
+		if to := l.ask(hvName, "/.rodeo/auth?"+back.Encode(), "").Header().Get("Location"); to != "/" {
+			t.Errorf("%q leads to %q", away, to)
+		}
+	}
+}
+
+func TestTooManyWrongLinks(t *testing.T) {
+	l := newLab(t, withLogin)
+	for range 20 {
+		l.wantStatus(401, l.ask(playerName, "/enter?t=nope", "", "X-Forwarded-For", "1.1.1.1, 203.0.113.7"))
+	}
+	// Even with the right link now: a bot learns nothing from it.
+	l.wantStatus(429, l.ask(playerName, "/enter?t="+token, "", "X-Forwarded-For", "203.0.113.7"))
+	l.wantStatus(302, l.ask(playerName, "/enter?t="+token, "", "X-Forwarded-For", "198.51.100.4"))
+}

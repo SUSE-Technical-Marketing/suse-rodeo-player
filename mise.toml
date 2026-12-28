@@ -1,0 +1,68 @@
+# Exact versions: a release must be reproducible from its tag.
+[tools]
+go = "1.27.5"
+bun = "1.5.0"
+node = "24.24.0"
+golangci-lint = "2.16.0"
+
+[tasks.install]
+description = "Install the page's packages exactly as locked"
+dir = "web"
+run = "bun install --frozen-lockfile"
+
+[tasks.page]
+description = "Build the page into web/dist, which the program embeds"
+depends = ["install"]
+dir = "web"
+run = ["bunx vite build", "touch dist/.gitkeep"]
+
+[tasks.build]
+description = "Build bin/suse-rodeo-player, page included"
+depends = ["page"]
+env = { CGO_ENABLED = "0" }
+run = "go build -trimpath -o bin/ ./cmd/suse-rodeo-player"
+
+[tasks.check]
+description = "Lint, types and unit tests, of Go and page"
+depends = ["check:go", "check:page"]
+
+[tasks."check:go"]
+run = ["golangci-lint run", "go test -race ./..."]
+
+[tasks."check:page"]
+depends = ["install"]
+dir = "web"
+run = ["bunx vue-tsc --noEmit", "bunx eslint .", "bun test src"]
+
+[tasks.browser]
+description = "Download the browser the tests use, once"
+depends = ["install"]
+dir = "web"
+run = "bunx playwright install chromium"
+
+[tasks.e2e]
+description = "Browser tests of the page and the player"
+depends = ["build"]
+dir = "web"
+run = "bunx playwright test"
+
+[tasks.integration]
+description = "Browser tests of a whole lab host: Caddy, ttyd, SSH (Linux, x86-64)"
+depends = ["build"]
+run = "web/integration/run.sh"
+
+[tasks.backend]
+description = "Run the player on a sample lab: port 8680, no login"
+depends = ["build"]
+run = "bun web/e2e/support/backend.ts"
+
+[tasks.dev]
+description = "The page with live reload; needs `mise run backend` in another terminal"
+depends = ["install"]
+dir = "web"
+run = "bunx vite"
+
+[tasks.release]
+description = "Build the release files for VERSION into dist"
+depends = ["page"]
+run = "scripts/release.sh"

@@ -1,0 +1,215 @@
+// Command suse-rodeo-player serves a rodeo lab's page to its student.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"time"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/files"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/runner"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/server"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/web"
+)
+
+const usage = `usage: suse-rodeo-player COMMAND [OPTIONS]
+
+  serve     the lab's page and its API, on loopback
+  files     the files of the editor tabs, on loopback, as the student
+  set       give the guide variables: a JSON object on standard input
+  test      run every chapter's setup, check, solve, check and cleanup (solves the lab)
+  version   print the version
+
+COMMAND -h lists a command's options. The track's scripts also use "agent".
+`
+
+// version is set when a release is built.
+var version = ""
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	args := os.Args[2:]
+	var err error
+	switch command := os.Args[1]; command {
+	case "serve":
+		err = serve(args)
+	case "files":
+		err = serveFiles(args)
+	case "set":
+		err = set(args)
+	case "test":
+		err = test(args)
+	case "agent":
+		os.Exit(vars.Agent(args, os.Stdout, os.Stderr))
+	case "version", "--version":
+		fmt.Println(versionText())
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", command, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		if !errors.Is(err, errTestFailed) {
+			fmt.Fprintln(os.Stderr, "suse-rodeo-player:", err)
+		}
+		os.Exit(1)
+	}
+}
+
+func versionText() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		return info.Main.Version
+	}
+	return "unknown"
+}
+
+// options parses a command's flags. All commands but files read the configuration.
+func options(name string, args []string, more func(*flag.FlagSet)) (*config.Config, error) {
+	f := flag.NewFlagSet(name, flag.ExitOnError)
+	path := f.String("config", "/etc/rodeo-player/config.json", "configuration `file`")
+	if more != nil {
+		more(f)
+	}
+	_ = f.Parse(args) // it exits
+	if f.NArg() > 0 {
+		return nil, fmt.Errorf("%s takes no arguments, only options: %q", name, f.Args())
+	}
+	return config.Load(*path)
+}
+
+func listenAndServe(l net.Listener, h http.Handler) error {
+	fmt.Printf("listening on http://%s\n", l.Addr())
+	s := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	return s.Serve(l)
+}
+
+func serve(args []string) error {
+	cfg, err := options("serve", args, nil)
+	if err != nil {
+		return err
+	}
+	l, err := server.Listen(cfg.Listen, cfg.Port)
+	if err != nil {
+		return err
+	}
+	h, err := server.New(cfg, web.Page())
+	if err != nil {
+		return err
+	}
+	return listenAndServe(l, h)
+}
+
+func serveFiles(args []string) error {
+	f := flag.NewFlagSet("files", flag.ExitOnError)
+	account := f.String("user", "", "`account` to become when started by root: the student")
+	port := f.Int("port", 7682, "port on loopback")
+	_ = f.Parse(args) // it exits
+	if err := files.Become(*account); err != nil {
+		return err
+	}
+	l, err := server.Listen("127.0.0.1", *port)
+	if err != nil {
+		return err
+	}
+	sockets, err := os.MkdirTemp("", "rodeo-files-")
+	if err != nil {
+		return err
+	}
+	return listenAndServe(l, files.Handler(files.New("ssh", sockets)))
+}
+
+func set(args []string) error {
+	cfg, err := options("set", args, nil)
+	if err != nil {
+		return err
+	}
+	values := map[string]string{}
+	if err := json.NewDecoder(os.Stdin).Decode(&values); err != nil {
+		return fmt.Errorf("standard input must be a JSON object of texts: %w", err)
+	}
+	r, err := runner.New(cfg, cfg.StateDir)
+	if err != nil {
+		return err
+	}
+	return r.SetVariables(values)
+}
+
+var errTestFailed = errors.New("the track test failed")
+
+func test(args []string) error {
+	var keepGoing bool
+	var expectFile string
+	cfg, err := options("test", args, func(f *flag.FlagSet) {
+		f.BoolVar(&keepGoing, "keep-going", false, "do not stop at the first chapter that fails")
+		f.StringVar(&expectFile, "expect", "", "YAML `file` with the result each check must have before its solve")
+	})
+	if err != nil {
+		return err
+	}
+	var expect map[string]string
+	if expectFile != "" {
+		if expect, err = track.Expectations(expectFile); err != nil {
+			return err
+		}
+	}
+	// The student's progress stays as it is; the variables are the same.
+	r, err := runner.New(cfg, filepath.Join(filepath.Dir(filepath.Clean(cfg.StateDir)), "test-state"))
+	if err != nil {
+		return err
+	}
+	values, err := vars.Read(filepath.Join(cfg.StateDir, "vars.json"))
+	if err != nil {
+		return err
+	}
+	if err := r.SetVariables(values); err != nil {
+		return err
+	}
+	ok, err := r.Test(expect, keepGoing, func(t *runner.ChapterTest) { report(os.Stdout, t) })
+	if err == nil && !ok {
+		err = errTestFailed
+	}
+	return err
+}
+
+func report(w io.Writer, t *runner.ChapterTest) {
+	result := func(s *runner.Script) string {
+		switch {
+		case s == nil:
+			return "-"
+		case s.OK():
+			return "ok"
+		case s.TimedOut:
+			return "timeout"
+		}
+		return fmt.Sprintf("exit %d", s.Exit)
+	}
+	line := fmt.Sprintf("%-45s setup %-8s check %-8s solve %-8s check %-8s cleanup %s\n", t.Chapter,
+		result(t.Setup), result(t.FirstCheck), result(t.Solve), result(t.FinalCheck), result(t.Cleanup))
+	if !t.FirstCheckOK() {
+		line += fmt.Sprintf("    the check before the solve must %s: it gave %s\n", t.Expect, result(t.FirstCheck))
+	}
+	if !t.FinalCheck.OK() {
+		output := strings.TrimSpace(t.FinalCheck.Output)
+		line += "    " + strings.ReplaceAll(output[max(0, len(output)-2000):], "\n", "\n    ") + "\n"
+	}
+	_, _ = io.WriteString(w, line)
+}

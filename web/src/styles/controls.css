@@ -1,0 +1,30 @@
+/* Buttons and small pieces every component uses. */
+.barbtn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--bar-line); background: transparent; color: var(--bar-ink); font-size: 13px; cursor: pointer;
+  white-space: nowrap; text-decoration: none; }
+.barbtn:hover { background: rgba(255, 255, 255, .08); }
+.barbtn.icon { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.spacer { flex: 1; }
+.iconbtn { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: var(--surface); color: var(--ink-2); cursor: pointer; text-decoration: none; }
+.iconbtn:hover { background: var(--sunk); color: var(--ink); }
+.iconbtn.bare { border-color: transparent; background: transparent; }
+.tag { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px;
+  padding: 9px 16px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid transparent;
+  text-decoration: none; }
+.btn.primary { background: var(--go); color: var(--go-ink); min-width: 168px; padding: 11px 20px; font-size: 15px;
+  font-weight: 700; }
+.btn.primary:hover:not(:disabled) { background: var(--go-hover); }
+.btn.primary .spin { border-color: rgba(4, 20, 15, .25); border-top-color: var(--go-ink); }
+.btn.quiet { background: transparent; color: var(--ink-2); }
+.btn.quiet:hover:not(:disabled) { color: var(--ink); background: var(--sunk); }
+.btn.outline { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
+.btn.outline:hover:not(:disabled) { background: var(--sunk); }
+.btn.small { padding: 4px 12px; min-height: 36px; font-size: 13px; }
+.btn:disabled { cursor: default; opacity: .7; }
+.btn.primary.done { background: var(--go-soft); color: var(--link); opacity: 1; }
+
+/* A full screen over the working view. */
+.view { position: absolute; inset: 0; z-index: 4; overflow: auto; }

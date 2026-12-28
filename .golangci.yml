@@ -1,0 +1,13 @@
+version: "2"
+linters:
+  settings:
+    gosec:
+      excludes: [G703, G705] # taint guesses: paths come from our own configuration, answers from our own files
+  enable: [errorlint, gosec, misspell, nilerr, nilnil, revive, unconvert, unparam, usestdlibvars]
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx, errcheck, unparam]
+formatters:
+  enable: [gofmt, goimports]

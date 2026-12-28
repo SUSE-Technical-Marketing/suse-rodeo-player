@@ -1,0 +1,55 @@
+/* Track content (see lib/content.ts). Class names are the track format's:
+   tracks bring their own CSS for them, so ours stays low in specificity. */
+.content { min-width: 0; }
+.content * { max-width: 100%; }
+.content h1, .content h2, .content h3 { line-height: 1.25; letter-spacing: -.01em; margin: 1.3em 0 .5em; }
+.content h1 { font-size: 22px; font-weight: 700; }
+.content h2 { font-size: 18px; font-weight: 650; }
+.content h3 { font-size: 16px; font-weight: 650; }
+.content > :first-child, .content > style + * { margin-top: 0; }
+.content p, .content li { margin: .55em 0; }
+.content a { color: var(--link); text-underline-offset: 2px; }
+.content img { height: auto; border-radius: var(--r-sm); }
+.content hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.content table { border-collapse: collapse; font-size: 14px; margin: 1em 0; display: block; overflow-x: auto; }
+.content th, .content td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.content th { background: var(--sunk); font-weight: 650; }
+.content blockquote { margin: 1em 0; padding: 2px 16px; border-left: 3px solid var(--line-2); color: var(--ink-2); }
+.content code { font-family: var(--mono); font-size: 13px; }
+.content :not(pre) > code:not(.rodeo-var) { background: var(--sunk); border: 1px solid var(--line); padding: 1px 5px;
+  border-radius: 4px; }
+.content pre { background: var(--sunk); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto;
+  border-radius: var(--r-sm); margin: 0; line-height: 1.5; }
+.content pre code { font-family: var(--mono); }
+/* Code blocks get the track format's wrapper (div.my-3, copy bar first) so the
+   track's own .cred styles keep working; ours stay low specificity. */
+.my-3 { position: relative; margin: .8em 0; }
+.my-3 > .copybar { display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 4px; }
+.cred .my-3 > .copybar { position: static; }
+.copy, .paste { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink-2); border-radius: 5px; padding: 2px 8px; font-size: 12px; cursor: pointer; opacity: .9; }
+.copy:hover, .paste:hover { opacity: 1; color: var(--ink); border-color: var(--line-2); }
+.copy.copied, .paste.copied { color: var(--link); border-color: var(--go); opacity: 1; }
+.cred .copy { border: 0; background: transparent; padding: 0 2px; }
+.cred .copy .label, .cred .paste { display: none; }
+.rodeo-tab-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2);
+  border-radius: 999px; padding: 4px 12px; margin: 2px 0; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: var(--surface); color: var(--ink); }
+.rodeo-tab-button:hover { border-color: var(--go); background: var(--go-soft); }
+.rodeo-tab-button::after { content: ""; width: 6px; height: 6px; border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor; transform: rotate(45deg); margin-left: 2px; opacity: .6; }
+.rodeo-var { background: var(--go-soft); border: 1px dashed var(--go); border-radius: 4px; padding: 1px 6px;
+  cursor: copy; color: var(--ink); }
+.rodeo-var:hover { border-style: solid; }
+.rodeo-var.copied { border-style: solid; background: var(--go); color: var(--go-ink); }
+.rodeo-var-missing { color: var(--warn); font-weight: 600; }
+pre .rodeo-var { background: none; border: 0; padding: 0; color: inherit; }
+pre .rodeo-var.copied { background: none; color: var(--link); }
+.content blockquote.callout { color: var(--ink); background: var(--sunk); border-left-color: var(--link);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 10px 16px; }
+.content blockquote.callout > :first-child { margin-top: 0; }
+.content blockquote.callout > :last-child { margin-bottom: 0; }
+.callout-title { display: block; font-weight: 650; color: var(--link); margin-bottom: 2px; }
+.content blockquote.callout.important, .content blockquote.callout.warning,
+.content blockquote.callout.caution { background: var(--warn-soft); border-left-color: var(--warn); }
+.important > .callout-title, .warning > .callout-title, .caution > .callout-title { color: var(--warn); }

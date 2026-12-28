@@ -1,0 +1,2194 @@
+{
+ "values": {
+  "RANCHER_PASSWORD": "<b>pw&'\"</b>",
+  "_SANDBOX_ID": "k7q2mx"
+ },
+ "urls": {
+  "8443": "https://hv.lab.example/",
+  "30002": "https://rancher.lab.example/"
+ },
+ "chapters": [
+  {
+   "dir": "01-the-arrival-welcome",
+   "slug": "the-arrival-welcome",
+   "title": "<span id=\"assignment.7\" lang=\"en\" hist=\"vertrex-bank\">🏦 Chapter 1: The Arrival</span>",
+   "teaser": "<span id=\"assignment.8\" lang=\"en\" hist=\"vertrex-bank\">Vertex Trust Bank is drowning in legacy <span id=\"ch1.intro1.1\" lang=\"nolang\" no>hypervisor</span> costs. Step into the boardroom, take command of SUSE Virtualization, and inspect your new command center.</span>",
+   "difficulty": "basic",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n> <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n\nNavigate to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  tab and log in using your credentials.\n\nOpen the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button>, log in with the same credentials, and select **Virtualization Management** from the left menu.\n\n5. Below it you can see the registration instructions. Follow them, and remember to select **Insecure Skip TLS Verify** when editing the <b class=\"highlightcopy\">cluster-registration-url</b> setting. This should be done in <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>.\n\n6. Switch back to <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button> and click on \"Harvester Clusters\" on the top left of the UI.\n\nYou will spend most of this mission in the UI, but an architect always verifies their emergency access. Click on the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> tab and run one command to check that your connection to the underlying Kubernetes engine is active:\n\nThe <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> already shows information about the storage health, but it is also possible to access the SUSE Storage (Longhorn) dashboard by enabling the **Extension developer features**:\n\nNew to Kubernetes? **Skip ahead freely**: everything that matters is in the UI. If you want to peek at the machinery, run these extra checks in the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>:\n",
+   "name": [
+    1,
+    "The Arrival"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n> <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n\nNavigate to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  tab and log in using your credentials.\n\nOpen the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button>, log in with the same credentials, and select **Virtualization Management** from the left menu.\n\n5. Below it you can see the registration instructions. Follow them, and remember to select **Insecure Skip TLS Verify** when editing the <b class=\"highlightcopy\">cluster-registration-url</b> setting. This should be done in <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>.\n\n6. Switch back to <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button> and click on \"Harvester Clusters\" on the top left of the UI.\n\nYou will spend most of this mission in the UI, but an architect always verifies their emergency access. Click on the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> tab and run one command to check that your connection to the underlying Kubernetes engine is active:\n\nThe <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> already shows information about the storage health, but it is also possible to access the SUSE Storage (Longhorn) dashboard by enabling the **Extension developer features**:\n\nNew to Kubernetes? **Skip ahead freely**: everything that matters is in the UI. If you want to peek at the machinery, run these extra checks in the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>:"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "02-the-subterranean-divide-cluster-prep",
+   "slug": "the-subterranean-divide-cluster-prep",
+   "title": "<span id=\"assignment.12\" lang=\"en\" hist=\"vertrex-bank\">🛗 Chapter 2: The Subterranean Divide</span>",
+   "teaser": "<span lang=\"en\" hist=\"vertrex-bank\" id=\"ts2\">Two hardware silos, two teams that barely speak. Descend into the datacenter, map the node topology, and give every disk in the fabric a price tag the bank can live with.</span>",
+   "difficulty": "basic",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to the left-hand menu, and click on **Hosts**.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , select **Namespaces** from the left-hand menu. You will notice <b class=\"highlightcopy\">prod</b> already sitting in the list. The platform team provisioned it before you arrived, and it is where the bank's production workloads will live.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Advanced > Storage Classes** and click on <b class=\"highlightcopy\">harvester-longhorn</b>.\n\n1. Go to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and SSH into one of the SUSE Virtualization hosts:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , under **Advanced > Storage Classes**:\n\nNew to Kubernetes? **Skip ahead freely.** If you are curious, everything you just did in the UI is also visible through the Kubernetes API, open the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :\n",
+   "name": [
+    2,
+    "The Subterranean Divide"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to the left-hand menu, and click on **Hosts**.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , select **Namespaces** from the left-hand menu. You will notice <b class=\"highlightcopy\">prod</b> already sitting in the list. The platform team provisioned it before you arrived, and it is where the bank's production workloads will live.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Advanced > Storage Classes** and click on <b class=\"highlightcopy\">harvester-longhorn</b>.\n\n1. Go to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and SSH into one of the SUSE Virtualization hosts:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , under **Advanced > Storage Classes**:\n\nNew to Kubernetes? **Skip ahead freely.** If you are curious, everything you just did in the UI is also visible through the Kubernetes API, open the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "03-the-flash-crash-first-vm",
+   "slug": "the-flash-crash-first-vm",
+   "title": "<span id=\"assignment.33\" lang=\"en\" hist=\"vertrex-bank\">⚡ Chapter 3: The Flash Crash</span>",
+   "teaser": "<span id=\"assignment.34\" lang=\"en\" hist=\"vertrex-bank\">The Asian markets are melting down and the quants need a calculation engine NOW. Deploy a fully configured VM with storage and credentials in minutes, not days.</span>",
+   "difficulty": "basic",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Images** on the left side panel, and confirm that the base **SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2** operating system image is present and marked as **Active**.\n\nMonitor the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  until the virtual machine transitions to the **Running** state.\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, back in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , look at what the platform actually created for you:\n",
+   "name": [
+    3,
+    "The Flash Crash"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Images** on the left side panel, and confirm that the base **SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2** operating system image is present and marked as **Active**.\n\nMonitor the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  until the virtual machine transitions to the **Running** state.\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, back in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , look at what the platform actually created for you:"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "04-the-rising-tide-live-migration",
+   "slug": "the-rising-tide-live-migration",
+   "title": "<span id=\"assignment.65\" lang=\"en\" hist=\"vertrex-bank\">🌊 Chapter 4: The Rising Tide</span>",
+   "teaser": "<span id=\"assignment.66\" lang=\"en\" hist=\"vertrex-bank\">A coolant leak is flooding the rack hosting the Payment Gateway. Execute a zero-downtime live migration before the hardware shorts out, while transactions keep flowing.</span>",
+   "difficulty": "intermediate",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines**:\n\nSwitch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> . You need a continuous heartbeat monitor to prove the network connection remains unbroken during the evacuation.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> 'ping 192.168.122.1'\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines** and locate the following instance:\n\nImmediately switch back to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  tab and watch the ping sequence.\n\nBack in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , the **Node** column for <b class=\"highlightcopy\">webserver-prod</b> now shows a **different node** than the one you wrote down. The gateway physically moved while its customers never noticed.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> \"hostname && uptime\"\n\nReturn to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> . Locate the virtual machine you paused earlier:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Hosts**:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise: every migration is itself a Kubernetes object, which means it is auditable. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :\n",
+   "name": [
+    4,
+    "The Rising Tide"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines**:\n\nSwitch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> . You need a continuous heartbeat monitor to prove the network connection remains unbroken during the evacuation.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> 'ping 192.168.122.1'\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines** and locate the following instance:\n\nImmediately switch back to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  tab and watch the ping sequence.\n\nBack in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , the **Node** column for <b class=\"highlightcopy\">webserver-prod</b> now shows a **different node** than the one you wrote down. The gateway physically moved while its customers never noticed.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> \"hostname && uptime\"\n\nReturn to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> . Locate the virtual machine you paused earlier:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Hosts**:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise: every migration is itself a Kubernetes object, which means it is auditable. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "05-the-invisible-intruder-networking",
+   "slug": "the-invisible-intruder-networking",
+   "title": "<span id=\"assignment.100\" lang=\"en\" hist=\"vertrex-bank\">🕵️ Chapter 5: The Invisible Intruder</span>",
+   "teaser": "<span id=\"assignment.101\" lang=\"en\" hist=\"vertrex-bank\">A 2 AM security alert. The public web server shares a flat network with the bank's most sensitive database. Build a software-defined vault and lock the database inside.</span>",
+   "difficulty": "intermediate",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Networks** in the left menu, then select **Cluster Network Configuration**:\n\n**An extra isolated network is needed for QA: Kubernetes network policies.** We need to be able to replicate this setup in QA to make sure there are no surprises when moving into production, apply a strict policy that drops unauthorized traffic at the pod level, underneath the VLAN isolation. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , apply a default deny-all ingress policy to the secure namespace:\n",
+   "name": [
+    5,
+    "The Invisible Intruder"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Networks** in the left menu, then select **Cluster Network Configuration**:\n\n**An extra isolated network is needed for QA: Kubernetes network policies.** We need to be able to replicate this setup in QA to make sure there are no surprises when moving into production, apply a strict policy that drops unauthorized traffic at the pod level, underneath the VLAN isolation. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , apply a default deny-all ingress policy to the secure namespace:"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "06-the-unthinkable-error-snapshots",
+   "slug": "the-unthinkable-error-snapshots",
+   "title": "<span id=\"assignment.116\" lang=\"en\" hist=\"vertrex-bank\">⏪ Chapter 6: The Unthinkable Error</span>",
+   "teaser": "<span id=\"assignment.117\" lang=\"en\" hist=\"vertrex-bank\">A slipped cursor just deleted a $100M settlement record. Turn back the clock with VM snapshots, verify the recovery in a safe staging clone, then make protection permanent with scheduled off-cluster backups.</span>",
+   "difficulty": "intermediate",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , log into the virtual machine (it may take a couple of minutes until the VM starts):\n\n**Now capture the baseline.** Switch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nReturn to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and simulate the junior admin's terrible mistake:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> .\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n",
+   "name": [
+    6,
+    "The Unthinkable Error"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , log into the virtual machine (it may take a couple of minutes until the VM starts):\n\n**Now capture the baseline.** Switch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nReturn to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and simulate the junior admin's terrible mistake:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> .\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "07-the-stampede-automation",
+   "slug": "the-stampede-automation",
+   "title": "<span id=\"assignment.138\" lang=\"en\" no>🤠 Chapter 7: The Stampede</span>",
+   "teaser": "<span id=\"assignment.139\" lang=\"en\" hist=\"vertrex-bank\">The markets are in freefall and the quants need the calculation fleet scaled from three nodes to five, now. Forge a golden VM template and stamp out identical machines on demand.</span>",
+   "difficulty": "intermediate",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to **Advanced > Templates** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  go to **Virtual Machines** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to the **Virtual Machines** section:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, prove in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  that the UI, the fleet, and the API all agree:\n",
+   "name": [
+    7,
+    "The Stampede"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to **Advanced > Templates** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  go to **Virtual Machines** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to the **Virtual Machines** section:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, prove in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  that the UI, the fleet, and the API all agree:"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "dir": "08-a-new-horizon-whats-next",
+   "slug": "a-new-horizon-whats-next",
+   "title": "<span id=\"assignment.158\" lang=\"en\" no>🌅 Chapter 8: A New Horizon</span>",
+   "teaser": "<span id=\"assignment.159\" lang=\"en\" hist=\"vertrex-bank\">The bank runs entirely on <span id=\"ch1.intro1.2\" lang=\"nolang\" no>SUSE Virtualization</span>. Take a victory lap, review everything you mastered, and chart where your new skills can take your own datacenter.</span>",
+   "difficulty": "basic",
+   "tabs": [
+    {
+     "title": "SUSE Virtualization UI",
+     "type": "service",
+     "port": 8443
+    },
+    {
+     "title": "Cluster Terminal",
+     "type": "terminal",
+     "port": null
+    },
+    {
+     "title": "Rancher Prime UI",
+     "type": "service",
+     "port": 30002
+    }
+   ],
+   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n- **Take a final inventory of the empire you built.** Tour the </span><button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>: the **Virtual Machines** page, the **Networks** you defined, the **Templates** blueprint, and the **Backup & Snapshot** history: every crisis of the week left its mark here.\n",
+   "name": [
+    8,
+    "A New Horizon"
+   ],
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n- **Take a final inventory of the empire you built.** Tour the </span><button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>: the **Virtual Machines** page, the **Networks** you defined, the **Templates** blueprint, and the **Backup & Snapshot** history: every crisis of the week left its mark here."
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "headings": [
+  {
+   "title": "Chapter 2: The Divide",
+   "first": [
+    "cover",
+    null,
+    "The Divide"
+   ],
+   "later": [
+    "section",
+    null,
+    "Chapter 2: The Divide"
+   ],
+   "clean": "Chapter 2: The Divide"
+  },
+  {
+   "title": "🔐 Login Credentials",
+   "first": [
+    "credentials",
+    null,
+    "Login Credentials"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "Login Credentials"
+   ],
+   "clean": "Login Credentials"
+  },
+  {
+   "title": "Task 4: Build a storage class",
+   "first": [
+    "task",
+    4,
+    "Build a storage class"
+   ],
+   "later": [
+    "task",
+    4,
+    "Build a storage class"
+   ],
+   "clean": "Task 4: Build a storage class"
+  },
+  {
+   "title": "Step 2 - Open the UI",
+   "first": [
+    "task",
+    2,
+    "Open the UI"
+   ],
+   "later": [
+    "task",
+    2,
+    "Open the UI"
+   ],
+   "clean": "Step 2 - Open the UI"
+  },
+  {
+   "title": "Bonus Drill: validate storage (optional)",
+   "first": [
+    "optional",
+    null,
+    "Bonus Drill: validate storage"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Bonus Drill: validate storage"
+   ],
+   "clean": "Bonus Drill: validate storage (optional)"
+  },
+  {
+   "title": "Task 5: Extra mile (optional)",
+   "first": [
+    "optional",
+    null,
+    "Extra mile"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Extra mile"
+   ],
+   "clean": "Task 5: Extra mile (optional)"
+  },
+  {
+   "title": "Task 2: Configure ingress (TLS optional)",
+   "first": [
+    "task",
+    2,
+    "Configure ingress (TLS optional)"
+   ],
+   "later": [
+    "task",
+    2,
+    "Configure ingress (TLS optional)"
+   ],
+   "clean": "Task 2: Configure ingress (TLS optional)"
+  },
+  {
+   "title": "Task 1 - Review (see optional section below)",
+   "first": [
+    "task",
+    1,
+    "Review (see optional section below)"
+   ],
+   "later": [
+    "task",
+    1,
+    "Review (see optional section below)"
+   ],
+   "clean": "Task 1 - Review (see optional section below)"
+  },
+  {
+   "title": "Task 3: Tune it (advanced, optional)",
+   "first": [
+    "optional",
+    null,
+    "Tune it"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Tune it"
+   ],
+   "clean": "Task 3: Tune it (advanced, optional)"
+  },
+  {
+   "title": "Porque o cluster precisa de etcd",
+   "first": [
+    "section",
+    null,
+    "Porque o cluster precisa de etcd"
+   ],
+   "later": [
+    "section",
+    null,
+    "Porque o cluster precisa de etcd"
+   ],
+   "clean": "Porque o cluster precisa de etcd"
+  },
+  {
+   "title": "Why does this matter?",
+   "first": [
+    "why",
+    null,
+    "Why does this matter?"
+   ],
+   "later": [
+    "why",
+    null,
+    "Why does this matter?"
+   ],
+   "clean": "Why does this matter?"
+  },
+  {
+   "title": "More information",
+   "first": [
+    "more",
+    null,
+    "More information"
+   ],
+   "later": [
+    "more",
+    null,
+    "More information"
+   ],
+   "clean": "More information"
+  },
+  {
+   "title": "What is Longhorn?",
+   "first": [
+    "section",
+    null,
+    "What is Longhorn?"
+   ],
+   "later": [
+    "section",
+    null,
+    "What is Longhorn?"
+   ],
+   "clean": "What is Longhorn?"
+  },
+  {
+   "title": "⚡ 第三章：閃電崩盤",
+   "first": [
+    "cover",
+    null,
+    "閃電崩盤"
+   ],
+   "later": [
+    "section",
+    null,
+    "第三章：閃電崩盤"
+   ],
+   "clean": "第三章：閃電崩盤"
+  },
+  {
+   "title": "🔐 登入憑證",
+   "first": [
+    "credentials",
+    null,
+    "登入憑證"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "登入憑證"
+   ],
+   "clean": "登入憑證"
+  },
+  {
+   "title": "📀 任務 1：驗證作業系統映像檔",
+   "first": [
+    "task",
+    1,
+    "驗證作業系統映像檔"
+   ],
+   "later": [
+    "task",
+    1,
+    "驗證作業系統映像檔"
+   ],
+   "clean": "任務 1：驗證作業系統映像檔"
+  },
+  {
+   "title": "步驟 2：開啟介面",
+   "first": [
+    "task",
+    2,
+    "開啟介面"
+   ],
+   "later": [
+    "task",
+    2,
+    "開啟介面"
+   ],
+   "clean": "步驟 2：開啟介面"
+  },
+  {
+   "title": "🏋️ 加碼練習：看透抽象層（選做，給對命令列好奇的您）",
+   "first": [
+    "optional",
+    null,
+    "加碼練習：看透抽象層"
+   ],
+   "later": [
+    "optional",
+    null,
+    "加碼練習：看透抽象層"
+   ],
+   "clean": "加碼練習：看透抽象層（選做，給對命令列好奇的您）"
+  },
+  {
+   "title": "💼 為什麼這很重要？",
+   "first": [
+    "why",
+    null,
+    "為什麼這很重要？"
+   ],
+   "later": [
+    "why",
+    null,
+    "為什麼這很重要？"
+   ],
+   "clean": "為什麼這很重要？"
+  },
+  {
+   "title": "📚 更多資訊",
+   "first": [
+    "more",
+    null,
+    "更多資訊"
+   ],
+   "later": [
+    "more",
+    null,
+    "更多資訊"
+   ],
+   "clean": "更多資訊"
+  },
+  {
+   "title": "什麼是 Longhorn？",
+   "first": [
+    "section",
+    null,
+    "什麼是 Longhorn？"
+   ],
+   "later": [
+    "section",
+    null,
+    "什麼是 Longhorn？"
+   ],
+   "clean": "什麼是 Longhorn？"
+  },
+  {
+   "title": "第3章:フラッシュ・クラッシュ",
+   "first": [
+    "cover",
+    null,
+    "フラッシュ・クラッシュ"
+   ],
+   "later": [
+    "section",
+    null,
+    "第3章:フラッシュ・クラッシュ"
+   ],
+   "clean": "第3章:フラッシュ・クラッシュ"
+  },
+  {
+   "title": "あなたのアーキテクト認証情報",
+   "first": [
+    "credentials",
+    null,
+    "あなたのアーキテクト認証情報"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "あなたのアーキテクト認証情報"
+   ],
+   "clean": "あなたのアーキテクト認証情報"
+  },
+  {
+   "title": "タスク1：物理ノードのトポロジーを確認する",
+   "first": [
+    "task",
+    1,
+    "物理ノードのトポロジーを確認する"
+   ],
+   "later": [
+    "task",
+    1,
+    "物理ノードのトポロジーを確認する"
+   ],
+   "clean": "タスク1：物理ノードのトポロジーを確認する"
+  },
+  {
+   "title": "タスク5:通常運用の再開",
+   "first": [
+    "task",
+    5,
+    "通常運用の再開"
+   ],
+   "later": [
+    "task",
+    5,
+    "通常運用の再開"
+   ],
+   "clean": "タスク5:通常運用の再開"
+  },
+  {
+   "title": "課題1: OSイメージを確認する",
+   "first": [
+    "task",
+    1,
+    "OSイメージを確認する"
+   ],
+   "later": [
+    "task",
+    1,
+    "OSイメージを確認する"
+   ],
+   "clean": "課題1: OSイメージを確認する"
+  },
+  {
+   "title": "ステップ2 画面を開く",
+   "first": [
+    "task",
+    2,
+    "画面を開く"
+   ],
+   "later": [
+    "task",
+    2,
+    "画面を開く"
+   ],
+   "clean": "ステップ2 画面を開く"
+  },
+  {
+   "title": "ボーナスドリル: 抽象化の裏側を見る(オプション、コマンドラインに興味がある方向け)",
+   "first": [
+    "optional",
+    null,
+    "ボーナスドリル: 抽象化の裏側を見る"
+   ],
+   "later": [
+    "optional",
+    null,
+    "ボーナスドリル: 抽象化の裏側を見る"
+   ],
+   "clean": "ボーナスドリル: 抽象化の裏側を見る(オプション、コマンドラインに興味がある方向け)"
+  },
+  {
+   "title": "ボーナスドリル：マイグレーションの記録証跡（コマンドラインが好きな方向け、任意）",
+   "first": [
+    "optional",
+    null,
+    "ボーナスドリル：マイグレーションの記録証跡"
+   ],
+   "later": [
+    "optional",
+    null,
+    "ボーナスドリル：マイグレーションの記録証跡"
+   ],
+   "clean": "ボーナスドリル：マイグレーションの記録証跡（コマンドラインが好きな方向け、任意）"
+  },
+  {
+   "title": "タスク2: VMを作成する(名前は任意)",
+   "first": [
+    "task",
+    2,
+    "VMを作成する(名前は任意)"
+   ],
+   "later": [
+    "task",
+    2,
+    "VMを作成する(名前は任意)"
+   ],
+   "clean": "タスク2: VMを作成する(名前は任意)"
+  },
+  {
+   "title": "なぜこれが重要なのか?",
+   "first": [
+    "why",
+    null,
+    "なぜこれが重要なのか?"
+   ],
+   "later": [
+    "why",
+    null,
+    "なぜこれが重要なのか?"
+   ],
+   "clean": "なぜこれが重要なのか?"
+  },
+  {
+   "title": "詳細情報",
+   "first": [
+    "more",
+    null,
+    "詳細情報"
+   ],
+   "later": [
+    "more",
+    null,
+    "詳細情報"
+   ],
+   "clean": "詳細情報"
+  },
+  {
+   "title": "Capitolo 3: Il Flash Crash",
+   "first": [
+    "cover",
+    null,
+    "Il Flash Crash"
+   ],
+   "later": [
+    "section",
+    null,
+    "Capitolo 3: Il Flash Crash"
+   ],
+   "clean": "Capitolo 3: Il Flash Crash"
+  },
+  {
+   "title": "Credenziali di accesso",
+   "first": [
+    "credentials",
+    null,
+    "Credenziali di accesso"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "Credenziali di accesso"
+   ],
+   "clean": "Credenziali di accesso"
+  },
+  {
+   "title": "Attività 2: Eseguire il provisioning del motore di calcolo",
+   "first": [
+    "task",
+    2,
+    "Eseguire il provisioning del motore di calcolo"
+   ],
+   "later": [
+    "task",
+    2,
+    "Eseguire il provisioning del motore di calcolo"
+   ],
+   "clean": "Attività 2: Eseguire il provisioning del motore di calcolo"
+  },
+  {
+   "title": "Compito 4: Pianifica i backup",
+   "first": [
+    "task",
+    4,
+    "Pianifica i backup"
+   ],
+   "later": [
+    "task",
+    4,
+    "Pianifica i backup"
+   ],
+   "clean": "Compito 4: Pianifica i backup"
+  },
+  {
+   "title": "Esercitazione bonus: convalida il fabric di storage distribuito (facoltativa)",
+   "first": [
+    "optional",
+    null,
+    "Esercitazione bonus: convalida il fabric di storage distribuito"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Esercitazione bonus: convalida il fabric di storage distribuito"
+   ],
+   "clean": "Esercitazione bonus: convalida il fabric di storage distribuito (facoltativa)"
+  },
+  {
+   "title": "Esercizi bonus: per i curiosi della riga di comando (opzionale)",
+   "first": [
+    "optional",
+    null,
+    "Esercizi bonus: per i curiosi della riga di comando"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Esercizi bonus: per i curiosi della riga di comando"
+   ],
+   "clean": "Esercizi bonus: per i curiosi della riga di comando (opzionale)"
+  },
+  {
+   "title": "Perché è importante?",
+   "first": [
+    "why",
+    null,
+    "Perché è importante?"
+   ],
+   "later": [
+    "why",
+    null,
+    "Perché è importante?"
+   ],
+   "clean": "Perché è importante?"
+  },
+  {
+   "title": "Ulteriori informazioni",
+   "first": [
+    "more",
+    null,
+    "Ulteriori informazioni"
+   ],
+   "later": [
+    "more",
+    null,
+    "Ulteriori informazioni"
+   ],
+   "clean": "Ulteriori informazioni"
+  },
+  {
+   "title": "Maggiori informazioni",
+   "first": [
+    "more",
+    null,
+    "Maggiori informazioni"
+   ],
+   "later": [
+    "more",
+    null,
+    "Maggiori informazioni"
+   ],
+   "clean": "Maggiori informazioni"
+  },
+  {
+   "title": "Capítulo 3: O Crash Relâmpago",
+   "first": [
+    "cover",
+    null,
+    "O Crash Relâmpago"
+   ],
+   "later": [
+    "section",
+    null,
+    "Capítulo 3: O Crash Relâmpago"
+   ],
+   "clean": "Capítulo 3: O Crash Relâmpago"
+  },
+  {
+   "title": "Suas Credenciais de Arquiteto",
+   "first": [
+    "credentials",
+    null,
+    "Suas Credenciais de Arquiteto"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "Suas Credenciais de Arquiteto"
+   ],
+   "clean": "Suas Credenciais de Arquiteto"
+  },
+  {
+   "title": "Tarefa 1: Verifique a imagem do sistema operacional",
+   "first": [
+    "task",
+    1,
+    "Verifique a imagem do sistema operacional"
+   ],
+   "later": [
+    "task",
+    1,
+    "Verifique a imagem do sistema operacional"
+   ],
+   "clean": "Tarefa 1: Verifique a imagem do sistema operacional"
+  },
+  {
+   "title": "Passo 2: Abrir a interface",
+   "first": [
+    "task",
+    2,
+    "Abrir a interface"
+   ],
+   "later": [
+    "task",
+    2,
+    "Abrir a interface"
+   ],
+   "clean": "Passo 2: Abrir a interface"
+  },
+  {
+   "title": "Treinos Bônus: para os curiosos por linha de comando (opcional)",
+   "first": [
+    "optional",
+    null,
+    "Treinos Bônus: para os curiosos por linha de comando"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Treinos Bônus: para os curiosos por linha de comando"
+   ],
+   "clean": "Treinos Bônus: para os curiosos por linha de comando (opcional)"
+  },
+  {
+   "title": "Por que isso importa?",
+   "first": [
+    "why",
+    null,
+    "Por que isso importa?"
+   ],
+   "later": [
+    "why",
+    null,
+    "Por que isso importa?"
+   ],
+   "clean": "Por que isso importa?"
+  },
+  {
+   "title": "Porque é que isto importa?",
+   "first": [
+    "why",
+    null,
+    "Porque é que isto importa?"
+   ],
+   "later": [
+    "why",
+    null,
+    "Porque é que isto importa?"
+   ],
+   "clean": "Porque é que isto importa?"
+  },
+  {
+   "title": "Mais informações",
+   "first": [
+    "more",
+    null,
+    "Mais informações"
+   ],
+   "later": [
+    "more",
+    null,
+    "Mais informações"
+   ],
+   "clean": "Mais informações"
+  },
+  {
+   "title": "Capítulo 3: El Flash Crash",
+   "first": [
+    "cover",
+    null,
+    "El Flash Crash"
+   ],
+   "later": [
+    "section",
+    null,
+    "Capítulo 3: El Flash Crash"
+   ],
+   "clean": "Capítulo 3: El Flash Crash"
+  },
+  {
+   "title": "Credenciales de acceso",
+   "first": [
+    "credentials",
+    null,
+    "Credenciales de acceso"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "Credenciales de acceso"
+   ],
+   "clean": "Credenciales de acceso"
+  },
+  {
+   "title": "Tarea 1: Verificar la imagen",
+   "first": [
+    "task",
+    1,
+    "Verificar la imagen"
+   ],
+   "later": [
+    "task",
+    1,
+    "Verificar la imagen"
+   ],
+   "clean": "Tarea 1: Verificar la imagen"
+  },
+  {
+   "title": "Ejercicios bonus: para curiosos (opcional)",
+   "first": [
+    "optional",
+    null,
+    "Ejercicios bonus: para curiosos"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Ejercicios bonus: para curiosos"
+   ],
+   "clean": "Ejercicios bonus: para curiosos (opcional)"
+  },
+  {
+   "title": "¿Por qué es importante?",
+   "first": [
+    "why",
+    null,
+    "Por qué es importante?"
+   ],
+   "later": [
+    "why",
+    null,
+    "Por qué es importante?"
+   ],
+   "clean": "Por qué es importante?"
+  },
+  {
+   "title": "Más información",
+   "first": [
+    "more",
+    null,
+    "Más información"
+   ],
+   "later": [
+    "more",
+    null,
+    "Más información"
+   ],
+   "clean": "Más información"
+  },
+  {
+   "title": "The bonus round",
+   "first": [
+    "section",
+    null,
+    "The bonus round"
+   ],
+   "later": [
+    "section",
+    null,
+    "The bonus round"
+   ],
+   "clean": "The bonus round"
+  },
+  {
+   "title": "Partner portal",
+   "first": [
+    "section",
+    null,
+    "Partner portal"
+   ],
+   "later": [
+    "section",
+    null,
+    "Partner portal"
+   ],
+   "clean": "Partner portal"
+  },
+  {
+   "title": "第 6 章：難以想像的錯誤",
+   "first": [
+    "cover",
+    null,
+    "難以想像的錯誤"
+   ],
+   "later": [
+    "section",
+    null,
+    "第 6 章：難以想像的錯誤"
+   ],
+   "clean": "第 6 章：難以想像的錯誤"
+  },
+  {
+   "title": "第十章：十",
+   "first": [
+    "cover",
+    null,
+    "十"
+   ],
+   "later": [
+    "section",
+    null,
+    "第十章：十"
+   ],
+   "clean": "第十章：十"
+  },
+  {
+   "title": "第十一章：A",
+   "first": [
+    "cover",
+    null,
+    "A"
+   ],
+   "later": [
+    "section",
+    null,
+    "第十一章：A"
+   ],
+   "clean": "第十一章：A"
+  },
+  {
+   "title": "第二十章：B",
+   "first": [
+    "cover",
+    null,
+    "B"
+   ],
+   "later": [
+    "section",
+    null,
+    "第二十章：B"
+   ],
+   "clean": "第二十章：B"
+  },
+  {
+   "title": "第一章　到着",
+   "first": [
+    "cover",
+    null,
+    "到着"
+   ],
+   "later": [
+    "section",
+    null,
+    "第一章　到着"
+   ],
+   "clean": "第一章　到着"
+  },
+  {
+   "title": "<span lang=\"ja\">🏦 第1章:到着</span>",
+   "first": [
+    "cover",
+    null,
+    "到着"
+   ],
+   "later": [
+    "section",
+    null,
+    "第1章:到着"
+   ],
+   "clean": "第1章:到着"
+  },
+  {
+   "title": "⚡ Capitolo 3: Il Flash Crash",
+   "first": [
+    "cover",
+    null,
+    "Il Flash Crash"
+   ],
+   "later": [
+    "section",
+    null,
+    "Capitolo 3: Il Flash Crash"
+   ],
+   "clean": "Capitolo 3: Il Flash Crash"
+  },
+  {
+   "title": "第三者の視点",
+   "first": [
+    "section",
+    null,
+    "第三者の視点"
+   ],
+   "later": [
+    "section",
+    null,
+    "第三者の視点"
+   ],
+   "clean": "第三者の視点"
+  },
+  {
+   "title": "",
+   "first": [
+    "section",
+    null,
+    ""
+   ],
+   "later": [
+    "section",
+    null,
+    ""
+   ],
+   "clean": ""
+  },
+  {
+   "title": "***",
+   "first": [
+    "section",
+    null,
+    ""
+   ],
+   "later": [
+    "section",
+    null,
+    ""
+   ],
+   "clean": ""
+  },
+  {
+   "title": "(optional)",
+   "first": [
+    "optional",
+    null,
+    "(optional)"
+   ],
+   "later": [
+    "optional",
+    null,
+    "(optional)"
+   ],
+   "clean": "(optional)"
+  },
+  {
+   "title": "Task 1",
+   "first": [
+    "task",
+    1,
+    "Task 1"
+   ],
+   "later": [
+    "task",
+    1,
+    "Task 1"
+   ],
+   "clean": "Task 1"
+  },
+  {
+   "title": "Task １: wide",
+   "first": [
+    "task",
+    1,
+    "wide"
+   ],
+   "later": [
+    "task",
+    1,
+    "wide"
+   ],
+   "clean": "Task １: wide"
+  },
+  {
+   "title": "第十二章 x",
+   "first": [
+    "cover",
+    null,
+    "x"
+   ],
+   "later": [
+    "section",
+    null,
+    "第十二章 x"
+   ],
+   "clean": "第十二章 x"
+  },
+  {
+   "title": "Task 2:  (optional)",
+   "first": [
+    "optional",
+    null,
+    "Task 2:  (optional)"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Task 2:  (optional)"
+   ],
+   "clean": "Task 2:  (optional)"
+  },
+  {
+   "title": "🏋️‍♀️ Bonus",
+   "first": [
+    "optional",
+    null,
+    "Bonus"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Bonus"
+   ],
+   "clean": "Bonus"
+  },
+  {
+   "title": "Perché",
+   "first": [
+    "why",
+    null,
+    "Perché"
+   ],
+   "later": [
+    "why",
+    null,
+    "Perché"
+   ],
+   "clean": "Perché"
+  },
+  {
+   "title": "por  qué no",
+   "first": [
+    "why",
+    null,
+    "por  qué no"
+   ],
+   "later": [
+    "why",
+    null,
+    "por  qué no"
+   ],
+   "clean": "por  qué no"
+  },
+  {
+   "title": "Porqués",
+   "first": [
+    "section",
+    null,
+    "Porqués"
+   ],
+   "later": [
+    "section",
+    null,
+    "Porqués"
+   ],
+   "clean": "Porqués"
+  },
+  {
+   "title": "Bônus",
+   "first": [
+    "optional",
+    null,
+    "Bônus"
+   ],
+   "later": [
+    "optional",
+    null,
+    "Bônus"
+   ],
+   "clean": "Bônus"
+  },
+  {
+   "title": "bonuses",
+   "first": [
+    "section",
+    null,
+    "bonuses"
+   ],
+   "later": [
+    "section",
+    null,
+    "bonuses"
+   ],
+   "clean": "bonuses"
+  },
+  {
+   "title": "Step 3",
+   "first": [
+    "task",
+    3,
+    "Step 3"
+   ],
+   "later": [
+    "task",
+    3,
+    "Step 3"
+   ],
+   "clean": "Step 3"
+  },
+  {
+   "title": "_x",
+   "first": [
+    "section",
+    null,
+    "_x"
+   ],
+   "later": [
+    "section",
+    null,
+    "_x"
+   ],
+   "clean": "_x"
+  },
+  {
+   "title": "&amp; Task 1: a",
+   "first": [
+    "task",
+    1,
+    "a"
+   ],
+   "later": [
+    "task",
+    1,
+    "a"
+   ],
+   "clean": "Task 1: a"
+  },
+  {
+   "title": "<b>Task 2</b> - b",
+   "first": [
+    "task",
+    2,
+    "b"
+   ],
+   "later": [
+    "task",
+    2,
+    "b"
+   ],
+   "clean": "Task 2 - b"
+  },
+  {
+   "title": "Resources",
+   "first": [
+    "more",
+    null,
+    "Resources"
+   ],
+   "later": [
+    "more",
+    null,
+    "Resources"
+   ],
+   "clean": "Resources"
+  },
+  {
+   "title": "references list",
+   "first": [
+    "more",
+    null,
+    "references list"
+   ],
+   "later": [
+    "more",
+    null,
+    "references list"
+   ],
+   "clean": "references list"
+  },
+  {
+   "title": "learn moreover",
+   "first": [
+    "section",
+    null,
+    "learn moreover"
+   ],
+   "later": [
+    "section",
+    null,
+    "learn moreover"
+   ],
+   "clean": "learn moreover"
+  },
+  {
+   "title": "CREDENTIALS",
+   "first": [
+    "credentials",
+    null,
+    "CREDENTIALS"
+   ],
+   "later": [
+    "credentials",
+    null,
+    "CREDENTIALS"
+   ],
+   "clean": "CREDENTIALS"
+  },
+  {
+   "title": "Capítulo 2 – X",
+   "first": [
+    "cover",
+    null,
+    "X"
+   ],
+   "later": [
+    "section",
+    null,
+    "Capítulo 2 – X"
+   ],
+   "clean": "Capítulo 2 – X"
+  },
+  {
+   "title": "chapter 4.",
+   "first": [
+    "section",
+    null,
+    "chapter 4."
+   ],
+   "later": [
+    "section",
+    null,
+    "chapter 4."
+   ],
+   "clean": "chapter 4."
+  },
+  {
+   "title": "第百章 x",
+   "first": [
+    "section",
+    null,
+    "第百章 x"
+   ],
+   "later": [
+    "section",
+    null,
+    "第百章 x"
+   ],
+   "clean": "第百章 x"
+  },
+  {
+   "title": " Task 1: nb ",
+   "first": [
+    "task",
+    1,
+    "nb"
+   ],
+   "later": [
+    "task",
+    1,
+    "nb"
+   ],
+   "clean": "Task 1: nb"
+  },
+  {
+   "title": "ÉTAPA 1: x",
+   "first": [
+    "section",
+    null,
+    "ÉTAPA 1: x"
+   ],
+   "later": [
+    "section",
+    null,
+    "ÉTAPA 1: x"
+   ],
+   "clean": "ÉTAPA 1: x"
+  },
+  {
+   "title": "TÂCHE 1",
+   "first": [
+    "section",
+    null,
+    "TÂCHE 1"
+   ],
+   "later": [
+    "section",
+    null,
+    "TÂCHE 1"
+   ],
+   "clean": "TÂCHE 1"
+  },
+  {
+   "title": "TAREFA 3: É",
+   "first": [
+    "task",
+    3,
+    "É"
+   ],
+   "later": [
+    "task",
+    3,
+    "É"
+   ],
+   "clean": "TAREFA 3: É"
+  },
+  {
+   "title": "選做",
+   "first": [
+    "section",
+    null,
+    "選做"
+   ],
+   "later": [
+    "section",
+    null,
+    "選做"
+   ],
+   "clean": "選做"
+  },
+  {
+   "title": "(選做)",
+   "first": [
+    "optional",
+    null,
+    "(選做)"
+   ],
+   "later": [
+    "optional",
+    null,
+    "(選做)"
+   ],
+   "clean": "(選做)"
+  },
+  {
+   "title": "(a、任意)",
+   "first": [
+    "optional",
+    null,
+    "(a、任意)"
+   ],
+   "later": [
+    "optional",
+    null,
+    "(a、任意)"
+   ],
+   "clean": "(a、任意)"
+  }
+ ],
+ "outlines": [
+  {
+   "markdown": "[[ seed line ]]\n\n⚡ Chapter 3: The Flash Crash\n=============================\n\n<div class=\"story\">The markets are melting down.</div>\n\n## Your objectives\n\n1. Verify the image\n\n🔐 Login Credentials\n====================\n\nUsername: admin\n\nWhat is a VM image?\n===================\n\nBackground before the first task.\n\n📀 Task 1: Verify the operating system image\n================================================\n\n```txt\nNot a heading\n=============\n# not a heading either\n```\n\n🚀 Task 2: Provision the calculation engine\n===============================================\n\nCreate it.\n\n# Task 3: Access the Web Console\n\nOpen the console.\n\n🏋️ Bonus Drills: see through the abstraction (optional, for the curious)\n============================================================\n\nkubectl get vm\n\n💼 Why does this matter?\n=========================\n\nBusiness value.\n\n📚 More information\n===================\n\n- a link\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "cover",
+      "title": "Chapter 3: The Flash Crash",
+      "name": "The Flash Crash",
+      "number": null,
+      "markdown": "[[ seed line ]]\n\n<div class=\"story\">The markets are melting down.</div>\n\n## Your objectives\n\n1. Verify the image"
+     },
+     {
+      "kind": "credentials",
+      "title": "Login Credentials",
+      "name": "Login Credentials",
+      "number": null,
+      "markdown": "Username: admin"
+     },
+     {
+      "kind": "section",
+      "title": "What is a VM image?",
+      "name": "What is a VM image?",
+      "number": null,
+      "markdown": "Background before the first task."
+     },
+     {
+      "kind": "task",
+      "title": "Task 1: Verify the operating system image",
+      "name": "Verify the operating system image",
+      "number": 1,
+      "markdown": "```txt\nNot a heading\n=============\n# not a heading either\n```"
+     },
+     {
+      "kind": "task",
+      "title": "Task 2: Provision the calculation engine",
+      "name": "Provision the calculation engine",
+      "number": 2,
+      "markdown": "Create it."
+     },
+     {
+      "kind": "task",
+      "title": "Task 3: Access the Web Console",
+      "name": "Access the Web Console",
+      "number": 3,
+      "markdown": "Open the console."
+     },
+     {
+      "kind": "optional",
+      "title": "Bonus Drills: see through the abstraction (optional, for the curious)",
+      "name": "Bonus Drills: see through the abstraction",
+      "number": null,
+      "markdown": "kubectl get vm"
+     },
+     {
+      "kind": "why",
+      "title": "Why does this matter?",
+      "name": "Why does this matter?",
+      "number": null,
+      "markdown": "Business value."
+     },
+     {
+      "kind": "more",
+      "title": "More information",
+      "name": "More information",
+      "number": null,
+      "markdown": "- a link"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "Verify the operating system image",
+      "number": 1,
+      "sections": [
+       2,
+       3
+      ]
+     },
+     {
+      "kind": "task",
+      "name": "Provision the calculation engine",
+      "number": 2,
+      "sections": [
+       4
+      ]
+     },
+     {
+      "kind": "task",
+      "name": "Access the Web Console",
+      "number": 3,
+      "sections": [
+       5
+      ]
+     },
+     {
+      "kind": "optional",
+      "name": "Bonus Drills: see through the abstraction",
+      "number": null,
+      "sections": [
+       6
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "⚡ 第三章：閃電崩盤\n=============================\n\n故事。\n\n🔐 登入憑證\n====================\n\n使用者名稱：admin\n\n📀 任務 1：驗證作業系統映像檔\n============================================\n\n驗證。\n\n🚀 任務 2：佈建運算引擎\n===========================================\n\n建立。\n\n🏋️ 加碼練習：看透抽象層（選做，給對命令列好奇的您）\n========================================================================================\n\nkubectl get vm\n\n💼 為什麼這很重要？\n========================\n\n商業價值。\n\n📚 更多資訊\n===================\n\n- 連結\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "cover",
+      "title": "第三章：閃電崩盤",
+      "name": "閃電崩盤",
+      "number": null,
+      "markdown": "故事。"
+     },
+     {
+      "kind": "credentials",
+      "title": "登入憑證",
+      "name": "登入憑證",
+      "number": null,
+      "markdown": "使用者名稱：admin"
+     },
+     {
+      "kind": "task",
+      "title": "任務 1：驗證作業系統映像檔",
+      "name": "驗證作業系統映像檔",
+      "number": 1,
+      "markdown": "驗證。"
+     },
+     {
+      "kind": "task",
+      "title": "任務 2：佈建運算引擎",
+      "name": "佈建運算引擎",
+      "number": 2,
+      "markdown": "建立。"
+     },
+     {
+      "kind": "optional",
+      "title": "加碼練習：看透抽象層（選做，給對命令列好奇的您）",
+      "name": "加碼練習：看透抽象層",
+      "number": null,
+      "markdown": "kubectl get vm"
+     },
+     {
+      "kind": "why",
+      "title": "為什麼這很重要？",
+      "name": "為什麼這很重要？",
+      "number": null,
+      "markdown": "商業價值。"
+     },
+     {
+      "kind": "more",
+      "title": "更多資訊",
+      "name": "更多資訊",
+      "number": null,
+      "markdown": "- 連結"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "驗證作業系統映像檔",
+      "number": 1,
+      "sections": [
+       2
+      ]
+     },
+     {
+      "kind": "task",
+      "name": "佈建運算引擎",
+      "number": 2,
+      "sections": [
+       3
+      ]
+     },
+     {
+      "kind": "optional",
+      "name": "加碼練習：看透抽象層",
+      "number": null,
+      "sections": [
+       4
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": ""
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "\n\nx\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "x"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "# A\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "A",
+      "name": "A",
+      "number": null,
+      "markdown": ""
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "text\n\n# Why\nw\n# More information\nm",
+   "outline": {
+    "sections": [
+     {
+      "kind": "why",
+      "title": "Why",
+      "name": "Why",
+      "number": null,
+      "markdown": "text\n\nw"
+     },
+     {
+      "kind": "more",
+      "title": "More information",
+      "name": "More information",
+      "number": null,
+      "markdown": "m"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "a\n# b\n~~~\n# c\n~~~\n## d\n#e\n# f ##\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "b",
+      "name": "b",
+      "number": null,
+      "markdown": "a\n\n~~~\n# c\n~~~\n## d\n#e"
+     },
+     {
+      "kind": "section",
+      "title": "f",
+      "name": "f",
+      "number": null,
+      "markdown": ""
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "> q\n===\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": "> q\n==="
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "  x  \n===  \nb",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "x",
+      "name": "x",
+      "number": null,
+      "markdown": "b"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "# Task 1: a\n# plain\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "task",
+      "title": "Task 1: a",
+      "name": "a",
+      "number": 1,
+      "markdown": ""
+     },
+     {
+      "kind": "section",
+      "title": "plain",
+      "name": "plain",
+      "number": null,
+      "markdown": ""
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "a",
+      "number": 1,
+      "sections": [
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "markdown": "#\tTab\n# \n=\n",
+   "outline": {
+    "sections": [
+     {
+      "kind": "section",
+      "title": "Tab",
+      "name": "Tab",
+      "number": null,
+      "markdown": ""
+     },
+     {
+      "kind": "section",
+      "title": "",
+      "name": "",
+      "number": null,
+      "markdown": ""
+     }
+    ],
+    "steps": [
+     {
+      "kind": "task",
+      "name": "",
+      "number": 1,
+      "sections": [
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
