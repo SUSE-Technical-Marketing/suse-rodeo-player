@@ -1,7 +1,7 @@
 // Package files serves the editor tabs: list a folder, read a file, save it.
 //
-// It runs as a service of its own under the student's account. The player is
-// root and stays out of this, so the editor opens exactly what the student can
+// It runs under the student's account, in one service with the terminal. The
+// player is root and stays out of this, so the editor opens exactly what the student can
 // open in the terminal, and nothing here needs to guard more than that. Keeping
 // paths under the tab's folder is tidiness, not a security boundary.
 //

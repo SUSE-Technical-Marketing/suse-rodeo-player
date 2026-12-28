@@ -1,5 +1,5 @@
 // The guide panel: steps, track content, copy and paste, folding, themes.
-import { enterLab, expect, goToStep, openStep, step, test } from "./support/fixtures";
+import { enterLab, expect, goToStep, openStep, screen, step, test } from "./support/fixtures";
 
 test.beforeEach(async ({ page, lab }) => enterLab(page, lab));
 
@@ -65,11 +65,12 @@ test("code can be pasted into the terminal without running it", async ({ page })
   await goToStep(page, "Say hello");
   await step(page, "Say hello").getByText("Paste in terminal").click();
   await expect(page.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "true");
-  const out = page.frameLocator("iframe[title=Terminal]").locator("#out");
-  await expect(out).toHaveText('echo "hello"\necho "world"');
-  expect(await out.textContent()).not.toMatch(/\n$/);
-  // Enter goes to the terminal, not to the button that was clicked.
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("title"))).toBe("Terminal");
+  await expect(screen(page)).toContainText('echo "world"');
+  await page.waitForTimeout(300);
+  const lines = async () => (await screen(page).locator("> div").allInnerTexts()).map((l) => l.trim());
+  expect(await lines()).not.toContain("hello");
+  await page.keyboard.press("Enter"); // it goes to the terminal, not to the button that was clicked
+  await expect.poll(lines).toEqual(expect.arrayContaining(["hello", "world"]));
 });
 
 test("the guide folds into a card and opens again", async ({ page }) => {

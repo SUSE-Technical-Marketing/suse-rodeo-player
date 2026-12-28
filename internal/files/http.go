@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Prefix is where the service answers.
+// Prefix is where the files answer.
 const Prefix = "/files"
 
 // Another site cannot send this header without a preflight, which is never answered.
@@ -37,9 +37,6 @@ func Handler(f *Files) http.Handler {
 }
 
 func answer(f *Files, w http.ResponseWriter, r *http.Request) (any, error) {
-	if r.URL.Path == Prefix+"/healthz" {
-		return map[string]bool{"ok": true}, nil
-	}
 	if r.Header.Get(header) != "1" {
 		return nil, &Error{http.StatusForbidden, "missing player header"}
 	}

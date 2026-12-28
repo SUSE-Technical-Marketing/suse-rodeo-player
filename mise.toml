@@ -47,7 +47,7 @@ dir = "web"
 run = "bunx playwright test"
 
 [tasks.integration]
-description = "Browser tests of a whole lab host: Caddy, ttyd, SSH (Linux, x86-64)"
+description = "Browser tests of a whole lab host: Caddy, sign-in, SSH (Linux, x86-64)"
 depends = ["build"]
 run = "web/integration/run.sh"
 

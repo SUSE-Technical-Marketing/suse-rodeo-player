@@ -1,26 +1,26 @@
 // The lab side: tabs, credentials and labs without a track.
-import { enterLab, expect, goToStep, test } from "./support/fixtures";
+import { enterLab, expect, goToStep, run, screen, test } from "./support/fixtures";
 
 test("tabs load once and keep running when hidden, also across chapters", async ({ page, lab }) => {
   await enterLab(page, lab);
-  const terminal = page.frameLocator("iframe[title=Terminal]").locator("#out");
-  await terminal.evaluate((n) => (n.textContent = "a running session"));
+  await run(page, "echo a running $((40 + 2))");
+  await expect(screen(page)).toContainText("a running 42");
   await page.getByRole("tab", { name: "Product" }).click();
   await expect(page.frameLocator("iframe[title=Product]").getByText("Product page")).toBeVisible();
-  await expect(page.locator("iframe[title=Terminal]")).toBeHidden();
+  await expect(screen(page)).toBeHidden();
   lab.touch("solved");
   await page.getByRole("button", { name: "Check my work" }).first().click();
   await page.locator("#complete").getByRole("button", { name: "Continue" }).click();
   await page.locator("#cover .btn.primary").click();
   await page.getByRole("tab", { name: "Terminal" }).click();
-  await expect(terminal).toHaveText("a running session");
+  await expect(screen(page)).toContainText("a running 42");
   await page.getByRole("button", { name: "Reload this tab" }).click();
-  await expect(terminal).toHaveText("");
+  await expect(screen(page)).not.toContainText("a running 42");
 });
 
 test("the page itself never scrolls", async ({ page, lab }) => {
   await enterLab(page, lab);
-  await expect(page.frameLocator("iframe[title=Terminal]").locator("#out")).toBeAttached();
+  await expect(screen(page)).toContainText(/[$#>]/);
   const size = await page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
   expect(size).toEqual([900, 1440]);
 });

@@ -11,7 +11,8 @@ const PLAYER = process.env["PLAYER"] ?? join(here, "../../../bin/suse-rodeo-play
 
 export interface Backend {
   url: string;
-  filesUrl: string;
+  /** The terminal and the files. */
+  studentUrl: string;
   /** Files in here steer the sample track's scripts: solved, slow, break-setup. */
   home: string;
   stop(): void;
@@ -22,7 +23,7 @@ interface Options {
   noTrack?: boolean;
   /** 0 picks a free port. */
   port?: number;
-  filesPort?: number;
+  studentPort?: number;
 }
 
 /** What an installer would put on the lab host. */
@@ -48,7 +49,6 @@ function prepare(home: string, { noTrack = false, port = 0 }: Options): string {
     credentials_file: file("credentials.json", JSON.stringify([{ label: "Product", user: "admin", password: "pw-123" }])),
     guide_url: noTrack ? "https://example.com/guide" : "",
     tab_urls: { "8443": "/product/" },
-    files_url: "/files",
     lab_tabs: [
       { title: "Product", type: "service", port: 8443 },
       { title: "Terminal", type: "terminal" },
@@ -75,23 +75,23 @@ async function start(home: string, args: string[]): Promise<{ url: string; child
 export async function startBackend(options: Options = {}): Promise<Backend> {
   const home = mkdtempSync(join(tmpdir(), "rodeo-player-"));
   const config = prepare(home, options);
-  const [page, files] = await Promise.all([
+  const [page, student] = await Promise.all([
     start(home, ["serve", "--config", config]),
-    start(home, ["files", "--port", String(options.filesPort ?? 0)]),
+    start(home, ["student", "--port", String(options.studentPort ?? 0)]),
   ]);
   return {
     url: page.url,
-    filesUrl: files.url,
+    studentUrl: student.url,
     home,
     stop() {
       page.child.kill();
-      files.child.kill();
+      student.child.kill();
     },
   };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lab = await startBackend({ port: 8680, filesPort: 7682, noTrack: process.argv.includes("--no-track") });
+  const lab = await startBackend({ port: 8680, studentPort: 7682, noTrack: process.argv.includes("--no-track") });
   console.log(`The lab's API is on ${lab.url} (its home: ${lab.home}). Open the page with \`mise run dev\`.`);
   for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.once(signal, () => {

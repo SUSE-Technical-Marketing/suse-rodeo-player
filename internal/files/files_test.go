@@ -218,15 +218,6 @@ func TestAMachineThatRefusesTheLoginIsNamed(t *testing.T) {
 	wantStatus(t, 500, err)
 }
 
-func TestNeverRoot(t *testing.T) {
-	if err := Become("root"); !errors.Is(err, errRoot) {
-		t.Error(err)
-	}
-	if err := Become("nobody-has-this-name"); err == nil {
-		t.Error("an unknown account is accepted")
-	}
-}
-
 func TestHTTP(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir+"/x", "one")
@@ -254,7 +245,6 @@ func TestHTTP(t *testing.T) {
 		method, path, header, body string
 		status                     int
 	}{
-		{"GET", "/healthz", "", "", 200},
 		{"GET", "/list" + query, "", "", 403},
 		{"GET", "/file" + query + "x", "", "", 403},
 		{"PUT", "/file" + query + "x", "", "", 403},

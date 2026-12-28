@@ -10,10 +10,8 @@
 	forward_auth @protected 127.0.0.1:8680 {
 		uri /_auth
 	}
-	handle /terminal* {
-		reverse_proxy 127.0.0.1:7681
-	}
-	handle /files/* {
+	@student path /terminal /files/*
+	handle @student {
 		reverse_proxy 127.0.0.1:7682
 	}
 	handle {

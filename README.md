@@ -8,16 +8,16 @@ with the page inside.
 player on the lab host and writes its configuration. The player started there and
 was rewritten in Go from its Python version.
 
-> **Status:** replaces the Python player and its files service. Caddy (HTTPS and
-> the public names) and ttyd (the terminal) are still separate programs, set up by
-> rodeo-cli. rodeo-cli does not install this player yet.
+> **Status:** replaces the Python player, its files service and ttyd. Caddy (HTTPS
+> and the public names) is still a separate program, set up by rodeo-cli.
+> rodeo-cli does not install this player yet.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `serve` | the page and its API, on loopback. Runs as root: a track's scripts need it |
-| `files --user student` | the files behind the editor tabs, on loopback port 7682. Gives up root for the student |
+| `student --user student` | the terminal, and the files behind the editor tabs, on loopback port 7682. Gives up root for the student |
 | `set` | gives the guide variables: a JSON object on standard input, so passwords stay out of the process list |
 | `test` | runs every chapter's setup, check, solve, check and cleanup. It solves the lab |
 | `version` | prints the version |
@@ -41,7 +41,7 @@ unknown key is an error, so a change here needs a release of both.
 | `sandbox_id` | | the value of `_SANDBOX_ID` in the guide |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
 | `tab_urls` | | a tab's port to the address the browser opens |
-| `terminal_url`, `files_url` | `/terminal/`, none | where the front door puts the terminal and the files service |
+| `terminal_url`, `files_url` | `/terminal`, `/files` | where the front door puts the two parts of `student`; empty for a lab without them |
 | `auth_file`, `hosts` | no login | the login: see below; `hosts` has `player` and one name per product |
 | `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up |
 | `track` | `true` | `false` for a lab without chapters |
@@ -53,7 +53,8 @@ unknown key is an error, so a change here needs a release of both.
 link is `https://<hosts.player>/enter?t=<token>`. The front door must ask
 `/_auth` about every request, with `X-Forwarded-Host`, `X-Forwarded-Uri` and
 `X-Forwarded-For`; [web/integration/host](web/integration/host) has a working
-Caddyfile. `internal/auth` explains the sign-in.
+Caddyfile and `config.json`. It must pass on the `Host` header: the terminal
+refuses pages of any other host. `internal/auth` explains the sign-in.
 
 ## Work on it
 
@@ -72,7 +73,7 @@ mise run dev         # in another terminal: the page with live reload; open its 
 | `mise run build` | build the page and `bin/suse-rodeo-player` |
 | `mise run check` | lint, types and unit tests, of Go and page |
 | `mise run e2e` | browser tests of page and player |
-| `mise run integration` | browser tests of a whole lab host: Caddy, ttyd, SSH |
+| `mise run integration` | browser tests of a whole lab host: Caddy, sign-in, SSH |
 
 `go build` alone gives a program without the page, and `serve` says so.
 
@@ -84,6 +85,8 @@ internal/runner/        runs a track's scripts and keeps the student's place
 internal/server/        the page's API, lab health and the lock
 internal/auth/          cookies, tickets, and the limit on wrong links
 internal/files/         the editor tabs' files, here and over SSH
+internal/terminal/      the student's shells, over a websocket
+internal/account/       gives up root for the student
 internal/vars/          the guide's variables and the `agent` command
 web/                    the page (Vue 3); see web/README.md
 ```

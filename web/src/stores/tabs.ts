@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, nextTick, ref, shallowReactive, watch } from "vue";
 import type { LabTab } from "@/api/types";
-import { hasStarted, terminalIn } from "@/lib/terminal";
 import { useEditors } from "./editors";
 import { useGuide } from "./guide";
 import { useLab } from "./lab";
@@ -12,8 +11,10 @@ export interface OpenTab {
   title: string;
 }
 
-const PASTE_TRIES = 20;
-const PASTE_WAIT_MS = 300;
+export interface TerminalHandle {
+  paste(text: string): Promise<boolean>;
+  restart(): void;
+}
 
 /** The lab's tabs: terminal, product UIs and editors. */
 export const useTabs = defineStore("tabs", () => {
@@ -32,8 +33,7 @@ export const useTabs = defineStore("tabs", () => {
    */
   const opened = shallowReactive<OpenTab[]>([]);
   const frames = new Map<string, HTMLIFrameElement>();
-  /** Frames that still hold the page they are about to leave. */
-  const reloading = new WeakSet<HTMLIFrameElement>();
+  const terminals = new Map<string, TerminalHandle>();
 
   watch(tabs, (list) => (activeIndex.value = Math.max(0, Math.min(activeIndex.value, list.length - 1))));
   watch(active, (tab) => {
@@ -44,48 +44,28 @@ export const useTabs = defineStore("tabs", () => {
     if (tabs.value[index]) activeIndex.value = index;
   }
 
-  function register(url: string, frame: HTMLIFrameElement | null): void {
-    if (frame) frames.set(url, frame);
-    else frames.delete(url);
-  }
+  const keep = <T>(all: Map<string, T>) => (url: string, it: T | null): void => {
+    if (it) all.set(url, it);
+    else all.delete(url);
+  };
 
   function reload(): void {
-    const url = active.value?.url;
-    if (url && active.value?.type === "code") return void editors.workspace(url).refresh();
-    const frame = url && frames.get(url);
-    if (!frame) return;
-    reloading.add(frame);
-    frame.addEventListener("load", () => reloading.delete(frame), { once: true });
-    frame.src = url;
+    const tab = active.value;
+    if (!tab?.url) return;
+    if (tab.type === "code") return void editors.workspace(tab.url).refresh();
+    if (tab.type === "terminal") return terminals.get(tab.url)?.restart();
+    const frame = frames.get(tab.url);
+    if (frame) frame.src = tab.url;
   }
 
-  /**
-   * Type text at the terminal's prompt, without pressing Enter. The terminal
-   * (ttyd) is on this origin, so its xterm can take a paste. False when there
-   * is no terminal to reach.
-   */
+  /** Type text at the terminal's prompt, without pressing Enter. False when there is no terminal to reach. */
   async function pasteToTerminal(text: string): Promise<boolean> {
     const tab = tabs.value.find((t) => t.type === "terminal" && t.url);
     if (!tab) return false;
     show(tabs.value.indexOf(tab));
-    await nextTick(); // a hidden frame cannot take the focus
-    for (let i = 0; i <= PASTE_TRIES; i++) {
-      const frame = frames.get(tab.url);
-      try {
-        const term = frame && !reloading.has(frame) ? terminalIn(frame) : undefined;
-        if (term && (hasStarted(term) || i === PASTE_TRIES)) {
-          term.paste(text.replace(/\n+$/, ""));
-          frame!.focus();
-          term.focus();
-          return true;
-        }
-      } catch {
-        return false; // on another origin
-      }
-      await new Promise((r) => setTimeout(r, PASTE_WAIT_MS)); // it may still be loading
-    }
-    return false;
+    await nextTick(); // it may be the first time it is shown, and a hidden tab cannot take the focus
+    return (await terminals.get(tab.url)?.paste(text.replace(/\n+$/, ""))) ?? false;
   }
 
-  return { tabs, active, activeIndex, opened, show, register, reload, pasteToTerminal };
+  return { tabs, active, activeIndex, opened, show, registerFrame: keep(frames), registerTerminal: keep(terminals), reload, pasteToTerminal };
 });

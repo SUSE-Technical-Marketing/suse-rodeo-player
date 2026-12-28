@@ -15,10 +15,10 @@ function onLoad(): void {
   clearTimeout(timer);
   loaded.value = true;
 }
-onMounted(() => store.register(props.tab.url, frame.value));
+onMounted(() => store.registerFrame(props.tab.url, frame.value));
 onBeforeUnmount(() => {
   clearTimeout(timer);
-  store.register(props.tab.url, null);
+  store.registerFrame(props.tab.url, null);
 });
 </script>
 

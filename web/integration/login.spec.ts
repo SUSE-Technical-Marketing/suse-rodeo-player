@@ -1,7 +1,7 @@
 import { enterLab, expect, HARVESTER, labLink, PLAYER, Terminal, test } from "./lab";
 
 test("nothing opens without the lab link", async ({ page }) => {
-  for (const path of ["/", "/terminal/", "/api/state", "/static/player.js", "/files/healthz", "/enter?t=wrong"])
+  for (const path of ["/", "/terminal", "/api/state", "/static/player.js", "/files/tree", "/enter?t=wrong"])
     expect((await page.request.get(PLAYER + path)).status(), path).toBe(401);
   expect((await page.request.get(`${HARVESTER}/`)).status()).toBe(401);
   for (const method of ["GET", "PUT"]) {

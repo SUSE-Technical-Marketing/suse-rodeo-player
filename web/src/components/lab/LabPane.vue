@@ -3,6 +3,7 @@ import { useLab } from "@/stores/lab";
 import { usePreferences } from "@/stores/preferences";
 import { useTabs } from "@/stores/tabs";
 import EditorPane from "@/components/editor/EditorPane.vue";
+import TerminalPane from "@/components/terminal/TerminalPane.vue";
 import LabFrame from "./LabFrame.vue";
 import LabTabs from "./LabTabs.vue";
 import OpenLabCard from "./OpenLabCard.vue";
@@ -19,6 +20,7 @@ const tabs = useTabs();
     <div id="frames">
       <template v-for="tab in tabs.opened" :key="tab.url">
         <EditorPane v-if="tab.type === 'code'" v-show="tab.url === tabs.active?.url" :tab="tab" :active="tab.url === tabs.active?.url" />
+        <TerminalPane v-else-if="tab.type === 'terminal'" v-show="tab.url === tabs.active?.url" :tab="tab" />
         <LabFrame v-else v-show="tab.url === tabs.active?.url" :tab="tab" />
       </template>
       <p v-if="tabs.active && !tabs.active.url" class="empty">This tab is not set up on this lab.</p>

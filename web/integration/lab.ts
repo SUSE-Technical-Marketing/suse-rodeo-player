@@ -85,44 +85,36 @@ export async function openStep(page: Page, name: string) {
   return card;
 }
 
-/** The real terminal: ttyd's page in the Terminal tab. */
+/** The Terminal tab, with a shell on the lab host. */
 export class Terminal {
-  readonly frame;
+  readonly screen;
 
   constructor(private readonly page: Page) {
-    this.frame = page.frameLocator("iframe[title=Terminal]");
+    this.screen = page.getByRole("group", { name: "Terminal" }).locator(".xterm-rows");
   }
 
-  /** Everything in the terminal's buffer, scrolled away or not. */
-  text(): Promise<string> {
-    return this.frame.locator("body").evaluate(() => {
-      const buffer = (window as unknown as XtermWindow).term.buffer.active;
-      return Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true) ?? "").join("\n");
-    });
+  /** The lines on screen. */
+  async lines(): Promise<string[]> {
+    return (await this.screen.locator("> div").allInnerTexts()).map((l) => l.trim());
+  }
+
+  async text(): Promise<string> {
+    return (await this.lines()).join("\n");
   }
 
   /** Lines that are exactly one of these, in order: output, not the commands that gave it. */
   async output(...wanted: string[]): Promise<string[]> {
-    return (await this.text()).split("\n").map((l) => l.trim()).filter((l) => wanted.includes(l));
-  }
-
-  columns(): Promise<number> {
-    return this.frame.locator("body").evaluate(() => (window as unknown as XtermWindow).term.cols);
+    return (await this.lines()).filter((l) => wanted.includes(l));
   }
 
   async ready(): Promise<void> {
-    await expect(this.frame.locator(".xterm")).toBeVisible();
-    await expect.poll(() => this.text(), { message: "a shell prompt" }).toMatch(/[$#>]/);
+    await expect(this.screen, "a shell prompt").toContainText(/[$#>]/);
   }
 
   async run(command: string): Promise<void> {
-    await this.frame.locator(".xterm-helper-textarea").focus();
+    await this.page.getByRole("textbox", { name: "Terminal input" }).focus();
     await this.page.keyboard.type(`${command}\n`);
   }
-}
-
-interface XtermWindow {
-  term: { cols: number; buffer: { active: { length: number; getLine(i: number): { translateToString(trim: boolean): string } | undefined } } };
 }
 
 export { expect };

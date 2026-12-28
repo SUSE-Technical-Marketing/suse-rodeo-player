@@ -1,4 +1,4 @@
-import { enterLab, expect, HOME, openStep, openTab, PLAYER, read, Terminal, test } from "./lab";
+import { enterLab, expect, HARVESTER, HOME, openStep, openTab, PLAYER, read, Terminal, test } from "./lab";
 
 test("typing works, as the student, and the session survives another tab", async ({ page }) => {
   await enterLab(page);
@@ -29,10 +29,6 @@ test("copy, then paste from another tab, and Enter runs it", async ({ page, cont
 });
 
 test("pasting several lines runs nothing before Enter", async ({ page }) => {
-  // Known: bash on SLES, Leap and Tumbleweed ships with bracketed paste off, so all
-  // lines but the last run at once. Remove this when the installer turns it on, and
-  // the setting from run.sh.
-  test.fail();
   await enterLab(page);
   const terminal = new Terminal(page);
   await terminal.ready();
@@ -54,9 +50,9 @@ test("a paste while the terminal reloads is not lost", async ({ page }) => {
 });
 
 test("a paste while the terminal first loads is not lost", async ({ page }) => {
-  await page.route("**/terminal/", async (route) => {
+  await page.routeWebSocket(/\/terminal\?/, async (ws) => {
     await new Promise((done) => setTimeout(done, 1500));
-    await route.continue();
+    ws.connectToServer();
   });
   await enterLab(page);
   const paste = (await openStep(page, "Say hello")).locator(".paste");
@@ -69,9 +65,26 @@ test("the shell learns the new size when the guide folds", async ({ page }) => {
   await enterLab(page);
   const terminal = new Terminal(page);
   await terminal.ready();
-  const before = await terminal.columns();
+  const columns = async (name: string) => {
+    await terminal.run(`tput cols > ${name}`);
+    await expect.poll(() => read(`${HOME}/${name}`)).toMatch(/\d/);
+    return Number(read(`${HOME}/${name}`));
+  };
+  const before = await columns("before");
   await page.locator("#foldBtn").click();
-  await expect.poll(() => terminal.columns()).toBeGreaterThan(before);
-  await terminal.run("tput cols > cols");
-  await expect.poll(() => read(`${HOME}/cols`).trim()).toBe(String(await terminal.columns()));
+  await expect(page.locator("#guide")).toBeHidden();
+  await expect.poll(() => columns("after")).toBeGreaterThan(before);
+});
+
+test("the pages of the products cannot open a terminal", async ({ page }) => {
+  await enterLab(page);
+  const opens = () =>
+    new Promise<boolean>((done) => {
+      const ws = new WebSocket("wss://127-0-0-1.sslip.io/terminal?cols=80&rows=24");
+      ws.onopen = () => done(true);
+      ws.onerror = () => done(false);
+    });
+  expect(await page.evaluate(opens)).toBe(true);
+  await page.goto(`${HARVESTER}/`); // signed in here too
+  expect(await page.evaluate(opens)).toBe(false);
 });

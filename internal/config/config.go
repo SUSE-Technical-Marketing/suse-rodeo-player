@@ -39,8 +39,8 @@ type Config struct {
 	// TabURLs maps a tab's port to the address the browser opens for it: the
 	// public name, never the lab address.
 	TabURLs     map[string]string `json:"tab_urls"`
-	TerminalURL string            `json:"terminal_url"`
-	FilesURL    string            `json:"files_url"` // "" = no editor tabs
+	TerminalURL string            `json:"terminal_url"` // "" = no terminal
+	FilesURL    string            `json:"files_url"`    // "" = no editor tabs
 
 	// AuthFile holds the lab's secret and link token. "" = no login.
 	AuthFile string `json:"auth_file"`
@@ -75,7 +75,8 @@ func defaults() Config {
 		Home:         "/root",
 		Kubeconfig:   "/root/.rodeo/harvester-kubeconfig",
 		CheckTimeout: DefaultCheckTimeout,
-		TerminalURL:  "/terminal/",
+		TerminalURL:  "/terminal",
+		FilesURL:     "/files",
 		Track:        true,
 	}
 }

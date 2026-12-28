@@ -13,11 +13,9 @@
   "probes": {
     "8443": "https://192.168.122.10:443/",
     "30002": "https://192.168.122.9:30002/",
-    "terminal": "http://127.0.0.1:7681/terminal/",
-    "editor": "http://127.0.0.1:7682/files/healthz"
+    "terminal": "http://127.0.0.1:7682/healthz",
+    "editor": "http://127.0.0.1:7682/healthz"
   },
-  "terminal_url": "/terminal/",
-  "files_url": "/files",
   "track": true,
   "guide_url": "",
   "lab_tabs": [

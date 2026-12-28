@@ -15,15 +15,29 @@ interface Options {
   noTrack: boolean;
 }
 
-/** A stand-in for ttyd: the same `window.term` the paste button talks to. */
-const TERMINAL = `<!doctype html><title>terminal</title><pre id="out"></pre><script>
-  window.loads = 1;
-  window.term = { paste: (t) => { document.getElementById("out").textContent += t; }, focus() {} };
-</script>`;
-
-export async function serveTabs(page: Page): Promise<void> {
-  await page.route("**/terminal/", (r) => r.fulfill({ contentType: "text/html", body: TERMINAL }));
+/** Caddy's part in a real lab: the terminal and the files on the page's own address. */
+export async function serveTabs(page: Page, lab: Lab): Promise<void> {
   await page.route("**/product/", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Product page</h1>" }));
+  await page.route("**/files/**", async (r) => {
+    const { pathname, search } = new URL(r.request().url());
+    const answer = await r.fetch({ url: lab.studentUrl + pathname + search }).catch(() => null);
+    await (answer ? r.fulfill({ response: answer }) : r.abort()).catch(() => {}); // the page may be gone
+  });
+  await page.routeWebSocket(/\/terminal\?/, (browser) => {
+    const { pathname, search } = new URL(browser.url());
+    const shell = new WebSocket(lab.studentUrl.replace("http", "ws") + pathname + search);
+    shell.binaryType = "arraybuffer";
+    const early: (string | Uint8Array<ArrayBuffer>)[] = [];
+    browser.onMessage((message) => {
+      const m = typeof message === "string" ? message : new Uint8Array(message);
+      if (shell.readyState === WebSocket.OPEN) shell.send(m);
+      else early.push(m);
+    });
+    browser.onClose(() => shell.close());
+    shell.onopen = () => early.forEach((m) => shell.send(m));
+    shell.onmessage = (e) => browser.send(typeof e.data === "string" ? e.data : Buffer.from(e.data));
+    shell.onclose = (e) => void browser.close({ code: e.code === 1000 ? 1000 : 4000 });
+  });
 }
 
 export const test = base.extend<Options & { lab: Lab }>({
@@ -42,13 +56,7 @@ export const test = base.extend<Options & { lab: Lab }>({
   page: async ({ page, lab }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await serveTabs(page);
-    // Caddy's part in a real lab.
-    await page.route("**/files/**", async (r) => {
-      const { pathname, search } = new URL(r.request().url());
-      const answer = await r.fetch({ url: lab.filesUrl + pathname + search }).catch(() => null);
-      await (answer ? r.fulfill({ response: answer }) : r.abort()).catch(() => {}); // the page may be gone
-    });
+    await serveTabs(page, lab);
     await use(page);
     expect(errors, "uncaught errors in the page").toEqual([]);
   },
@@ -60,6 +68,15 @@ export async function enterLab(page: Page, lab: Lab): Promise<void> {
   await page.getByRole("button", { name: "Enter lab" }).click();
   await page.getByRole("button", { name: "Start mission" }).click();
   await expect(page.getByRole("button", { name: "Check my work" }).first()).toBeEnabled();
+}
+
+/** What the terminal shows. */
+export const screen = (page: Page) => page.getByRole("group", { name: "Terminal" }).locator(".xterm-rows");
+/** Type a command at the terminal's prompt. */
+export async function run(page: Page, command: string): Promise<void> {
+  await expect(screen(page)).toContainText(/[$#>]/);
+  await page.getByRole("textbox", { name: "Terminal input" }).focus();
+  await page.keyboard.type(`${command}\n`);
 }
 
 export const step = (page: Page, name: string) => page.locator(".step", { hasText: name });

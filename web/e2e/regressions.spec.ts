@@ -1,5 +1,5 @@
 // Bugs of the page before this one. They must stay fixed.
-import { enterLab, expect, goToStep, openStep, serveTabs, step, test, where } from "./support/fixtures";
+import { enterLab, expect, goToStep, openStep, run, screen, serveTabs, step, test, where } from "./support/fixtures";
 
 test("a tab left on an older chapter cannot complete the next one", async ({ page, lab, context }) => {
   await enterLab(page, lab);
@@ -10,7 +10,7 @@ test("a tab left on an older chapter cannot complete the next one", async ({ pag
   await expect(page.locator("#primary")).toHaveText("Next chapter");
 
   const stale = await context.newPage();
-  await serveTabs(stale);
+  await serveTabs(stale, lab);
   await stale.goto(lab.url);
   await expect(stale.locator("#primary")).toHaveText("Next chapter");
   // Hold back the background refresh, so this tab really is behind.
@@ -29,7 +29,7 @@ test("a tab left on an older chapter cannot complete the next one", async ({ pag
 test("an idle tab follows the lab", async ({ page, lab, context }) => {
   await enterLab(page, lab);
   const other = await context.newPage();
-  await serveTabs(other);
+  await serveTabs(other, lab);
   await other.goto(lab.url);
   await expect(where(other)).toHaveText("Chapter 1 of 4");
   lab.touch("solved");
@@ -75,16 +75,12 @@ test("an expired session says how to get back in", async ({ page, lab }) => {
 test("a paste right after reloading the terminal goes to the new one", async ({ page, lab }) => {
   await enterLab(page, lab);
   await goToStep(page, "Say hello");
-  const out = page.frameLocator("iframe[title=Terminal]").locator("#out");
-  await expect(out).toBeAttached();
-  await page.route("**/terminal/", async (r) => {
-    await new Promise((done) => setTimeout(done, 500));
-    await r.fallback();
-  });
+  await run(page, "echo the old $((40 + 2))");
+  await expect(screen(page)).toContainText("the old 42");
   await page.getByRole("button", { name: "Reload this tab" }).click();
   await step(page, "Say hello").getByText("Paste in terminal").click();
-  await page.waitForResponse("**/terminal/");
-  await expect(out).toHaveText('echo "hello"\necho "world"');
+  await expect(screen(page)).toContainText('echo "world"');
+  await expect(screen(page)).not.toContainText("the old 42");
 });
 
 test("a stopped player behind Caddy is a lost connection, not a healthy lab", async ({ page, lab }) => {

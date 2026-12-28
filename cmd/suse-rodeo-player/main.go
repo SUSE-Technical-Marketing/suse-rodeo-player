@@ -15,10 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/account"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/files"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/runner"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/server"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/terminal"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/web"
@@ -27,7 +29,7 @@ import (
 const usage = `usage: suse-rodeo-player COMMAND [OPTIONS]
 
   serve     the lab's page and its API, on loopback
-  files     the files of the editor tabs, on loopback, as the student
+  student   the terminal and the files of the editor tabs, on loopback, as the student
   set       give the guide variables: a JSON object on standard input
   test      run every chapter's setup, check, solve, check and cleanup (solves the lab)
   version   print the version
@@ -48,8 +50,8 @@ func main() {
 	switch command := os.Args[1]; command {
 	case "serve":
 		err = serve(args)
-	case "files":
-		err = serveFiles(args)
+	case "student":
+		err = serveStudent(args)
 	case "set":
 		err = set(args)
 	case "test":
@@ -82,7 +84,7 @@ func versionText() string {
 	return "unknown"
 }
 
-// options parses a command's flags. All commands but files read the configuration.
+// options parses a command's flags. All commands but student read the configuration.
 func options(name string, args []string, more func(*flag.FlagSet)) (*config.Config, error) {
 	f := flag.NewFlagSet(name, flag.ExitOnError)
 	path := f.String("config", "/etc/rodeo-player/config.json", "configuration `file`")
@@ -118,23 +120,29 @@ func serve(args []string) error {
 	return listenAndServe(l, h)
 }
 
-func serveFiles(args []string) error {
-	f := flag.NewFlagSet("files", flag.ExitOnError)
-	account := f.String("user", "", "`account` to become when started by root: the student")
+// serveStudent has all that the student does on the lab host in one process,
+// which has the student's rights and no more.
+func serveStudent(args []string) error {
+	f := flag.NewFlagSet("student", flag.ExitOnError)
+	name := f.String("user", "", "`account` to become when started by root: the student")
 	port := f.Int("port", 7682, "port on loopback")
 	_ = f.Parse(args) // it exits
-	if err := files.Become(*account); err != nil {
+	if err := account.Become(*name); err != nil {
 		return err
 	}
 	l, err := server.Listen("127.0.0.1", *port)
 	if err != nil {
 		return err
 	}
-	sockets, err := os.MkdirTemp("", "rodeo-files-")
+	dir, err := os.MkdirTemp("", "rodeo-player-")
 	if err != nil {
 		return err
 	}
-	return listenAndServe(l, files.Handler(files.New("ssh", sockets)))
+	mux := http.NewServeMux()
+	mux.Handle(terminal.Path, terminal.Handler(dir))
+	mux.Handle(files.Prefix+"/", files.Handler(files.New("ssh", dir)))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok\n") })
+	return listenAndServe(l, mux)
 }
 
 func set(args []string) error {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the integration tests against the services a lab host has: Caddy, ttyd, the
-# player and the files service, set up as in host/, with stand-ins for the
+# Runs the integration tests against the services a lab host has: Caddy, the player
+# and the student's terminal and files, set up as in host/, with stand-ins for the
 # products and for a second machine reached over SSH.
 #
 # Everything happens in namespaces of its own (users, network, mounts, processes):
@@ -20,22 +20,19 @@ BIN=$CACHE RESULTS=$WEB/test-results/integration
 LABS=3
 export PLAYER=$WEB/../bin/suse-rodeo-player
 
-# The same releases rodeo-cli installs.
-DOWNLOADS='caddy sha512 8220d1f013b6f27510247b2360c9e0ca9f018feebd82515f07635318b34ff9777ccc8fd0b6e6f2486ce3a33fe389fbb7db12d05baa474f4587509fb4f5ebf1c9 https://github.com/caddyserver/caddy/releases/download/v2.11.4/caddy_2.11.4_linux_amd64.tar.gz
-ttyd sha256 8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55 https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64'
+# The same release rodeo-cli installs.
+CADDY=https://github.com/caddyserver/caddy/releases/download/v2.11.4/caddy_2.11.4_linux_amd64.tar.gz
+CADDY_SHA512=8220d1f013b6f27510247b2360c9e0ca9f018feebd82515f07635318b34ff9777ccc8fd0b6e6f2486ce3a33fe389fbb7db12d05baa474f4587509fb4f5ebf1c9
 
 prepare() { # the part that needs the internet
   mkdir -p "$BIN"
-  local name algorithm sum url file
-  while read -r name algorithm sum url; do
-    file=$BIN/$name.download
-    echo "$sum  $file" | "${algorithm}sum" --check --status 2>/dev/null && continue
-    echo "Downloading $url"
-    curl -fsSL --retry 3 -o "$file" "$url"
-    echo "$sum  $file" | "${algorithm}sum" --check --quiet
-  done <<< "$DOWNLOADS"
-  tar -xzf "$BIN/caddy.download" -C "$BIN" caddy
-  install -m 755 "$BIN/ttyd.download" "$BIN/ttyd"
+  local file=$BIN/caddy.download
+  if ! echo "$CADDY_SHA512  $file" | sha512sum --check --status 2>/dev/null; then
+    echo "Downloading $CADDY"
+    curl -fsSL --retry 3 -o "$file" "$CADDY"
+    echo "$CADDY_SHA512  $file" | sha512sum --check --quiet
+  fi
+  tar -xzf "$file" -C "$BIN" caddy
 }
 
 accounts() { # root, and the student the installer would create
@@ -95,20 +92,16 @@ configure() { # what the installer writes, and one more editor tab, on the other
 }
 
 services() { # what the installer's systemd units run; the tests start the player themselves
-  "$PLAYER" files --user student > "$OUT/files.log" 2>&1 &
-
-  # Bash on SLES, Leap and Tumbleweed ships with this off.
-  echo 'set enable-bracketed-paste off' > /srv/inputrc
-  cp "$BIN/ttyd" /srv/ttyd
-  (cd /srv/student && exec setpriv --reuid student --regid student --clear-groups \
-    env -i PATH=/usr/bin:/bin HOME=/srv/student TERM=xterm-256color INPUTRC=/srv/inputrc \
-    /srv/ttyd --interface lo --port 7681 --base-path /terminal --writable -t disableLeaveAlert=true /bin/bash -l) > "$OUT/ttyd.log" 2>&1 &
+  # As on SLES, Leap and Tumbleweed, where bash has this off.
+  echo 'set enable-bracketed-paste off' > "$OUT/inputrc"
+  if [ -f /etc/inputrc ]; then mount --bind "$OUT/inputrc" /etc/inputrc; fi
+  env -i PATH=/usr/bin:/bin "$PLAYER" student --user student > "$OUT/student.log" 2>&1 &
 
   XDG_DATA_HOME=$OUT/caddy XDG_CONFIG_HOME=$OUT/caddy \
     "$BIN/caddy" run --config host/Caddyfile --adapter caddyfile > "$OUT/caddy.log" 2>&1 &
 
   local url tries
-  for url in http://127.0.0.1:7682/files/healthz http://127.0.0.1:7681/terminal/ \
+  for url in http://127.0.0.1:7682/healthz \
     https://192.168.122.10/ https://192.168.122.9:30002/ https://127-0-0-1.sslip.io/; do
     # Any answer will do: Caddy refuses everyone while the player is down.
     for ((tries = 0; ; tries++)); do

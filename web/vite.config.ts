@@ -18,12 +18,11 @@ export default defineConfig(({ command }) => ({
     license: { fileName: "THIRD-PARTY-LICENSES.txt" },
   },
   server: {
-    // Same origin as in production, so pasting into the terminal works here too.
     proxy: {
       "/api": "http://127.0.0.1:8680",
       "/files": "http://127.0.0.1:7682",
       "/assets": "http://127.0.0.1:8680",
-      "/terminal": { target: "http://127.0.0.1:7681", ws: true },
+      "/terminal": { target: "http://127.0.0.1:7682", ws: true },
     },
   },
 }));

@@ -29,7 +29,7 @@ function walk(by: number): void {
     </div>
     <div v-if="store.active?.url" id="tabTools">
       <button class="iconbtn bare" type="button" title="Reload this tab" aria-label="Reload this tab" @click="store.reload"><AppIcon name="reload" /></button>
-      <a v-if="store.active.type !== 'code'" class="iconbtn bare" :href="store.active.url" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><AppIcon name="popout" /></a>
+      <a v-if="store.active.type === 'service'" class="iconbtn bare" :href="store.active.url" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><AppIcon name="popout" /></a>
     </div>
   </div>
 </template>
