@@ -57,9 +57,7 @@
     "vega": {
       "student": "root@192.168.122.9",
       "scripts": "root@192.168.122.9",
-      "environment": {
-        "RANCHER_HOSTNAME": "polaris"
-      }
+      "env_file": "/srv/lab.env"
     }
   }
 }

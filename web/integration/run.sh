@@ -76,6 +76,7 @@ configure() { # what the installer writes, and more in chapter 1 for the other m
   local chapter=$OUT/track/01-arrive
   sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Rancher\n  type: browser\n  hostname: rancher\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
     "$chapter/assignment.md"
+  echo 'RANCHER_HOSTNAME=polaris' > /srv/lab.env
   # The two setups run together: vega's waits for the other. Here they share a disk.
   echo 'echo "from the host" > /srv/remote/from-host' >> "$chapter/setup-kvm-host"
   cat > "$chapter/setup-vega" <<'SETUP'
