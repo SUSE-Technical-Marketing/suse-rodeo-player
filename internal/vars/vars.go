@@ -109,9 +109,8 @@ func WriteFile(path string, data []byte) error {
 }
 
 // Agent is the `agent` command of chapter scripts, for the variables in the file
-// at path, on that machine. A variable that no script set can still be in the
-// environment of the script that asks; environment looks there. It returns the exit code.
-func Agent(path, machine string, environment func(string) (string, bool), args []string, stdout, stderr io.Writer) int {
+// at path, on that machine. It returns the exit code.
+func Agent(path, machine string, args []string, stdout, stderr io.Writer) int {
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "agent: "+format+"\n", a...) //nolint:errcheck // nowhere to report it
 		return 2
@@ -130,9 +129,6 @@ func Agent(path, machine string, environment func(string) (string, bool), args [
 			return fail("%v", err)
 		}
 		value, ok := Get(values, machine, args[2])
-		if !ok {
-			value, ok = environment(args[2])
-		}
 		if !ok {
 			return 1
 		}

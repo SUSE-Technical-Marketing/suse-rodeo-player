@@ -20,7 +20,7 @@ import (
 // The test program stands in for the player when a script calls `agent`.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "agent" {
-		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.LookupEnv, os.Args[2:], os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.Args[2:], os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }

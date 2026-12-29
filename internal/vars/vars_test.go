@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-func none(string) (string, bool) { return "", false }
-
 func TestAgent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vars.json")
 	for _, c := range []struct {
@@ -27,7 +25,7 @@ func TestAgent(t *testing.T) {
 		{[]string{"checkpoint"}, 2, ""},
 	} {
 		var out, errs bytes.Buffer
-		if code := Agent(path, "vega", none, c.args, &out, &errs); code != c.code || out.String() != c.out || (code == 2) != (errs.Len() > 0) {
+		if code := Agent(path, "vega", c.args, &out, &errs); code != c.code || out.String() != c.out || (code == 2) != (errs.Len() > 0) {
 			t.Errorf("%v: %d %q %q", c.args, code, out.String(), errs.String())
 		}
 	}
@@ -37,7 +35,7 @@ func TestAgent(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".tmp-*")); left != nil {
 		t.Error("left behind", left)
 	}
-	if Agent("", "", none, []string{"variable", "get", "B"}, &bytes.Buffer{}, &bytes.Buffer{}) != 2 {
+	if Agent("", "", []string{"variable", "get", "B"}, &bytes.Buffer{}, &bytes.Buffer{}) != 2 {
 		t.Error("works outside a chapter's script")
 	}
 }

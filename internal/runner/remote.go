@@ -105,9 +105,7 @@ func (r *Runner) answer(name, to string, words []string) []byte {
 		args[i] = string(raw)
 	}
 	var stdout, stderr bytes.Buffer
-	// This is the player's environment, not the script's: agent.sh looks in that.
-	elsewhere := func(string) (string, bool) { return "", false }
-	code := vars.Agent(r.varsFile, name, elsewhere, args, &stdout, &stderr)
+	code := vars.Agent(r.varsFile, name, args, &stdout, &stderr)
 	encode := base64.StdEncoding.EncodeToString
 	return fmt.Appendf(nil, "%s %d .%s .%s\n", to, code, encode(stdout.Bytes()), encode(stderr.Bytes()))
 }
