@@ -9,6 +9,8 @@ for word in "$@"; do q="$q .$(printf %s "$word" | base64 | tr -d '\n')"; done
 printf '%s\n' "$q" > "$d/ask"
 # An answer to an agent that did not wait for it can still be there.
 while read -r to code out err; do [ "$to" != "$$" ] || break; done < "$d/answer"
+# What no script set can still be in this script's environment.
+if [ "$code" = 1 ] && [ "$1 $2" = "variable get" ]; then exec printenv "$3"; fi
 printf %s "${out#.}" | base64 -d
 printf %s "${err#.}" | base64 -d >&2
 exit "$code"

@@ -29,6 +29,12 @@ was rewritten in Go from its Python version.
   `[[ Instruqt-Var key="KEY" hostname="MACHINE" ]]`, or "KEY not set". Without a
   `hostname` it means the lab host. A variable belongs to the machine that set it,
   and no other sees it. Only values from `suse-rodeo-player set` are for all machines.
+  A script also gets a value that is only in its own environment, see below. The
+  guide does not show those.
+- **Its environment**: `_SANDBOX_ID`, and what `env_file` and `environment` in the
+  configuration have for its machine. The file is read with bash before every
+  script, so it may change while the lab runs. It may leave out `export`, but it has
+  to be there: without it the script fails and says so.
 - **`fail-message TEXT`**: the script has failed, whatever its exit code.
 
 They work in a script and in what it runs, not in the student's terminal.
@@ -78,9 +84,11 @@ unknown key is an error, so a change here needs a release of both.
 | `title` | `SUSE Virtualization Rodeo` | the lab's name |
 | `listen`, `port` | `127.0.0.1`, `8680` | loopback only |
 | `host` | `kvm-host` | what the track calls the lab host itself |
-| `machines` | none | the other machines: a name to `student` and `scripts` (SSH addresses, `[user@]host`; without one, no such tabs or scripts) and `environment` (variables for its scripts) |
+| `machines` | none | the other machines: a name to `student` and `scripts` (SSH addresses, `[user@]host`; without one, no such tabs or scripts) and `env_file` and `environment`, as below but of that machine |
+| `env_file` | none | a file on the lab host with variables for its scripts, `KEY=value` or `export KEY=value`: a full path |
+| `environment` | none | variables for the lab host's scripts: a name to a value. They win over the file's, and `HOME` and `KUBECONFIG` below win over both |
 | `home`, `kubeconfig` | `/root`, `/root/.rodeo/harvester-kubeconfig` | `HOME` and `KUBECONFIG` of the lab host's scripts |
-| `sandbox_id` | | the value of `_SANDBOX_ID` in the guide |
+| `sandbox_id` | | the value of `_SANDBOX_ID`, in the guide and for scripts on all machines |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
 | `public_name` | | the player's name on the network, such as `lab.example` |
 | `sites` | none | the lab's own websites: a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to `host` (its public name) and `upstream` (`http(s)://address[:port]` on the lab network) |

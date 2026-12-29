@@ -8,13 +8,12 @@ umask 077
 d=$(mktemp -d "${TMPDIR:-/tmp}/rodeo-player.XXXXXX") && mkdir "$d/bin" || exit 1
 trap 'rm -rf "$d"' EXIT
 trap '' PIPE
-for f in env script bin/agent bin/fail-message; do
+for f in start script bin/agent bin/fail-message; do
   IFS= read -r size && head -c "$size" > "$d/$f" || exit 1
 done
 chmod 700 "$d/script" "$d/bin/agent" "$d/bin/fail-message"
 mkfifo "$d/ask" "$d/answer" || exit 1
-. "$d/env"
-export PATH="$d/bin:$PATH" RODEO_PLAYER_FAILED="$d/failed"
+export RODEO_PLAYER_FAILED="$d/failed"
 
 asks= script= answers=
 stop() { [ -z "$script" ] || kill -s KILL -- "-$script"; }
@@ -25,7 +24,7 @@ exec 3<> "$d/ask" 4<> "$d/answer" 5<&0
 cat <&3 5<&- 4>&- &
 asks=$!
 if [ "$(head -c 2 "$d/script")" = '#!' ]; then set -- "$d/script"; else set -- /bin/bash "$d/script"; fi
-(cd && exec setsid "$@" < /dev/null >&2 3>&- 4>&- 5<&-) &
+(cd && exec setsid /bin/bash "$d/start" "$@" < /dev/null >&2 3>&- 4>&- 5<&-) &
 script=$!
 # When the player goes, or gives up, so does the script.
 (

@@ -41,6 +41,7 @@ type Config struct {
 	Kubeconfig   string `json:"kubeconfig"`
 	SandboxID    string `json:"sandbox_id"`
 	CheckTimeout int    `json:"check_timeout"`
+	Environment
 	// Machines are the lab's other machines, by the name the track has for them.
 	Machines map[string]Machine `json:"machines"`
 
@@ -75,12 +76,19 @@ type Config struct {
 	LabTabs         []LabTab `json:"lab_tabs"`
 }
 
+// Environment is what the scripts of a machine get besides the player's own.
+type Environment struct {
+	// EnvFile is a file on that machine, for bash to read before each script.
+	EnvFile   string            `json:"env_file"`
+	Variables map[string]string `json:"environment"` // these win over the file's
+}
+
 // Machine is one of the lab's other machines, reached with ssh. Both addresses
 // are [user@]host.
 type Machine struct {
-	Student     string            `json:"student"`     // for terminal and editor tabs, with the student's key; "" = none here
-	Scripts     string            `json:"scripts"`     // for the track's scripts, with root's key; "" = none here
-	Environment map[string]string `json:"environment"` // of those scripts
+	Student string `json:"student"` // for terminal and editor tabs, with the student's key; "" = none here
+	Scripts string `json:"scripts"` // for the track's scripts, with root's key; "" = none here
+	Environment
 }
 
 // LabTab is a tab of the lab itself, shown where a chapter names none.
@@ -145,6 +153,9 @@ func (c *Config) Validate() error {
 	if err := c.validateSites(); err != nil {
 		return err
 	}
+	if err := c.validate(); err != nil {
+		return err
+	}
 	for name, m := range c.Machines {
 		if err := m.validate(name, c.Host); err != nil {
 			return fmt.Errorf("machines: %s: %w", name, err)
@@ -174,7 +185,14 @@ func (m *Machine) validate(name, host string) error {
 	case m.Scripts != "" && !machine.Valid(m.Scripts):
 		return fmt.Errorf("scripts: %q is not [user@]host", m.Scripts)
 	}
-	for k := range m.Environment {
+	return m.Environment.validate()
+}
+
+func (e *Environment) validate() error {
+	if e.EnvFile != "" && !filepath.IsAbs(e.EnvFile) {
+		return fmt.Errorf("env_file: %q is not a full path", e.EnvFile)
+	}
+	for k := range e.Variables {
 		if !variable.MatchString(k) {
 			return fmt.Errorf("environment: bad name %q", k)
 		}

@@ -15,8 +15,9 @@
 // them must pass.
 //
 // Those of the lab host run in their chapter's folder with an environment of their own: PATH
-// with the `agent` and `fail-message` commands first, HOME, KUBECONFIG and where
-// the variables are. Those of other machines run there; see remote.go.
+// with the `agent` and `fail-message` commands first, HOME, KUBECONFIG, where the
+// variables are and what the configuration adds; see environment.go. Those of
+// other machines run there; see remote.go.
 // Nothing here writes a script's output to disk, because scripts print passwords.
 //
 // One move at a time: the caller sees to that. Running may be called meanwhile.
@@ -44,6 +45,9 @@ import (
 
 // WholeTrack stands for a chapter's index where a script is the track's own.
 const WholeTrack = -1
+
+// sandboxID is what a track calls the lab's own name.
+const sandboxID = "_SANDBOX_ID"
 
 const (
 	scriptTimeout = 30 * time.Minute // setup, solve and cleanup
@@ -173,13 +177,16 @@ func New(c *config.Config, stateDir string) (*Runner, error) {
 	if err := os.Chmod(stateDir, 0o700); err != nil { //nolint:gosec // a folder needs x
 		return nil, err
 	}
-	bin, err := r.installCommands()
-	if err != nil {
+	if err := r.installCommands(); err != nil {
 		return nil, err
 	}
-	r.env = []string{"PATH=" + bin + ":" + systemPath, "HOME=" + c.Home, "LANG=C.UTF-8", vars.EnvFile + "=" + r.varsFile, vars.EnvMachine + "=" + c.Host, "RODEO_PLAYER_FAILED=" + r.failedFile()}
+	r.env = []string{"PATH=" + systemPath, "HOME=" + c.Home, "RODEO_PLAYER_FAILED=" + r.failedFile()}
+	own := map[string]string{"HOME": c.Home, vars.EnvFile: r.varsFile, vars.EnvMachine: c.Host, "RODEO_PLAYER_FAILED": r.failedFile()}
 	if c.Kubeconfig != "" {
-		r.env = append(r.env, "KUBECONFIG="+c.Kubeconfig)
+		own["KUBECONFIG"] = c.Kubeconfig
+	}
+	if err := vars.WriteFile(r.starterFile(), []byte(r.starter(c.Environment, own))); err != nil {
+		return nil, err
 	}
 	dirs := make([]string, len(chapters))
 	for i, ch := range chapters {
@@ -210,6 +217,9 @@ func checkMachines(c *config.Config, ch *track.Chapter) error {
 // failedFile is there once the script of the lab host called fail-message.
 func (r *Runner) failedFile() string { return filepath.Join(r.stateDir, "failed") }
 
+// starterFile has the lab host's starter.
+func (r *Runner) starterFile() string { return filepath.Join(r.stateDir, "start") }
+
 func (r *Runner) stateFile() string { return filepath.Join(r.stateDir, "state.json") }
 
 // Keep writes the student's place down, for a lab that nobody has been in yet.
@@ -219,26 +229,26 @@ func (r *Runner) save() error { return r.state.save(r.stateFile()) }
 
 // installCommands puts the scripts' commands in the state folder: `agent`, which
 // is this program again, and `fail-message`.
-func (r *Runner) installCommands() (string, error) {
+func (r *Runner) installCommands() error {
 	self, err := os.Executable()
 	if err != nil {
-		return "", err
+		return err
 	}
 	bin := filepath.Join(r.stateDir, "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
-		return "", err
+		return err
 	}
 	shim := fmt.Sprintf("#!/bin/sh\nexec '%s' agent \"$@\"\n", strings.ReplaceAll(self, "'", `'\''`))
 	for name, text := range map[string]string{"agent": shim, "fail-message": failMessage} {
 		path := filepath.Join(bin, name)
 		if err := os.WriteFile(path, []byte(text), 0o700); err != nil { //nolint:gosec // it is run
-			return "", err
+			return err
 		}
 		if err := os.Chmod(path, 0o700); err != nil { //nolint:gosec // it is run
-			return "", err
+			return err
 		}
 	}
-	return bin, nil
+	return nil
 }
 
 // Position is a copy of the student's place.
@@ -265,8 +275,8 @@ func (r *Runner) Variables() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, set := values["_SANDBOX_ID"]; !set && r.cfg.SandboxID != "" {
-		values["_SANDBOX_ID"] = r.cfg.SandboxID
+	if _, set := values[sandboxID]; !set && r.cfg.SandboxID != "" {
+		values[sandboxID] = r.cfg.SandboxID
 	}
 	return values, nil
 }
@@ -349,6 +359,7 @@ func (r *Runner) script(s track.Script, dir string, timeout time.Duration) (resu
 	if err := os.Remove(r.failedFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return result{}, err
 	}
+	argv = append([]string{"/bin/bash", r.starterFile()}, argv...)
 	res, err := run(argv, dir, r.env, timeout, r.maxOutput)
 	if _, failed := os.Stat(r.failedFile()); failed == nil && res.code == 0 {
 		res.code = 1
