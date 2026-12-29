@@ -238,7 +238,7 @@ func TestWhatAScriptGets(t *testing.T) {
 		"PATH": l.dir + "/state/bin:" + systemPath, "HOME": l.dir + "/home", "KUBECONFIG": "/kc", "LANG": "C.UTF-8",
 		vars.EnvFile: l.dir + "/state/vars.json", vars.EnvMachine: "kvm-host", "_SANDBOX_ID": "box", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
 	}
-	for _, own := range []string{"PWD", "OLDPWD", "SHLVL", "_"} { // bash's
+	for _, own := range []string{"PWD", "OLDPWD", "SHLVL", "_", "BASH_FUNC_fail-message%%", "exit 1", "}"} { // bash's, and a function in it
 		delete(env, own)
 	}
 	if !maps.Equal(env, want) {

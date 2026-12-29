@@ -34,7 +34,9 @@ was rewritten in Go from its Python version.
   script, so it may change while the lab runs. It may leave out `export`, but it has
   to be there: without it the script fails and says so. These are not variables of
   `agent`: `agent variable get` does not find them and the guide does not show them.
-- **`fail-message TEXT`**: the script has failed, whatever its exit code.
+- **`fail-message TEXT`** shows the student the text and ends the script, which has
+  failed. In a subshell, or a script that is not bash, it only ends that part or
+  nothing. The script has failed all the same.
 
 They work in a script and in what it runs, not in the student's terminal.
 

@@ -36,6 +36,8 @@ func (r *Runner) starter(e config.Environment, own map[string]string) string {
 	export(e.Variables)
 	export(own)
 	// Beside the commands is where fail-message leaves its mark.
+	// Only a function can end the script that calls it.
+	b.WriteString("fail-message() { command fail-message \"$@\"; exit 1; }; export -f fail-message\n")
 	b.WriteString("export PATH=\"${RODEO_PLAYER_FAILED%/*}/bin:$PATH\"\nexec \"$@\"\n")
 	return b.String()
 }
