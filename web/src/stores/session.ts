@@ -61,6 +61,7 @@ export const useSession = defineStore("session", () => {
   async function sync(): Promise<void> {
     const prev = lab.state;
     const next = await lab.fetchState();
+    if (progress.startedOver(next.lab) && prev) return location.reload(); // all on this page is of the old lab
     lab.accept(next);
     document.title = next.title;
 

@@ -33,6 +33,18 @@ test("a full storage does not bring back the old value", () => {
   expect(s.get("a")).toBe("new");
 });
 
+test("clear forgets the names that match, stored or in memory", () => {
+  const data: Record<string, string> = { "rodeo-cover-1": "1", "rodeo-theme": "dark" };
+  const backing = new Proxy(data, {
+    get: (d, k) => k === "getItem" ? (n: string) => d[n] ?? null : k === "removeItem" ? (n: string) => delete d[n]
+      : k === "setItem" ? () => { throw new Error("quota"); } : d[k as string],
+  }) as unknown as Storage;
+  const s = new SafeStorage(() => backing);
+  s.set("rodeo-cover-2", "1");
+  s.clear(/^rodeo-cover-/);
+  expect([s.get("rodeo-cover-1"), s.get("rodeo-cover-2"), s.get("rodeo-theme")]).toEqual([null, null, "dark"]);
+});
+
 test("a missing number is not zero", () => {
   const backing = fake();
   const s = new SafeStorage(() => backing);

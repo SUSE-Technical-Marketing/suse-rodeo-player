@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -13,6 +14,7 @@ import (
 
 // state is the student's place in the track, as kept in state.json.
 type state struct {
+	Lab       string   `json:"lab"`      // new for every fresh start
 	Prepared  bool     `json:"prepared"` // the track's own setup passed
 	Chapters  []string `json:"chapters"` // folder names; another track starts afresh
 	Current   int      `json:"current"`
@@ -22,7 +24,7 @@ type state struct {
 }
 
 func loadState(path string, chapters []string) (state, error) {
-	fresh := state{Chapters: chapters, Completed: []int{}, Skipped: []int{}}
+	fresh := state{Lab: rand.Text(), Chapters: chapters, Completed: []int{}, Skipped: []int{}}
 	raw, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return fresh, nil
@@ -31,7 +33,7 @@ func loadState(path string, chapters []string) (state, error) {
 		return fresh, err
 	}
 	saved := fresh
-	saved.Chapters = nil
+	saved.Chapters = nil // a file from before Lab keeps the new one
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		return fresh, err
 	}

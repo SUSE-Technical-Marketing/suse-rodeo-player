@@ -2,10 +2,12 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { storage } from "@/lib/storage";
 
+/** All that is about one lab; the rest are the student's preferences. */
+const ABOUT_THE_LAB = /^rodeo-(lobby|free-seen|last-fail|(cover|steps?|fails|failstep)-\d+)$/;
+
 /**
  * What this browser remembers about the student's way through the track: ticks,
- * screens seen, attempts. The lab itself keeps the real progress. Each lab has
- * its own host name, so labs never mix. The key names are older than this page.
+ * screens seen, attempts. The lab itself keeps the real progress. The key names are older than this page.
  */
 export const useProgress = defineStore("progress", () => {
   // Storage is not reactive: reads depend on this, writes (ours or another tab's) bump it.
@@ -54,7 +56,16 @@ export const useProgress = defineStore("progress", () => {
   }
   const attempts = (chapter: number) => read(() => storage.integer(`rodeo-fails-${chapter}`) ?? 0);
 
+  /** Forgets all of it when it is about another lab, and says so. */
+  function startedOver(lab: string): boolean {
+    if (storage.get("rodeo-lab") === lab) return false;
+    storage.clear(ABOUT_THE_LAB);
+    write("rodeo-lab", lab);
+    return true;
+  }
+
   return {
+    startedOver,
     lobbySeen: () => seen("rodeo-lobby"),
     markLobbySeen: () => write("rodeo-lobby", "1"),
     coverSeen: (chapter: number) => seen(`rodeo-cover-${chapter}`),

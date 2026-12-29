@@ -45,6 +45,9 @@ func newPlayer(cfg *config.Config) (*player, error) {
 	if whole, err := track.LoadScripts(cfg.TrackDir); err == nil && len(whole.Scripts) > 0 && !cfg.TrackScripts {
 		slog.Warn("the track's own scripts do not run here, see track_scripts in the configuration")
 	}
+	if err := r.Keep(); err != nil { // or a restart would look like another lab
+		return nil, err
+	}
 	p := &player{cfg: cfg, runner: r, pos: r.Position()}
 	p.health = &health{player: p, probe: probe}
 	return p, nil
@@ -54,6 +57,7 @@ func newPlayer(cfg *config.Config) (*player, error) {
 // print passwords.
 type (
 	stateView struct {
+		Lab         string           `json:"lab"`
 		Title       string           `json:"title"`
 		Chapters    []chapterSummary `json:"chapters"`
 		Current     int              `json:"current"`
@@ -190,7 +194,7 @@ func readable(pos runner.Position) int {
 func (p *player) state() stateView {
 	pos, busy, started, last := p.now()
 	v := stateView{
-		Title: p.cfg.Title, Chapters: []chapterSummary{}, Current: pos.Current, Entered: pos.Entered,
+		Lab: pos.Lab, Title: p.cfg.Title, Chapters: []chapterSummary{}, Current: pos.Current, Entered: pos.Entered,
 		Completed: notNil(pos.Completed), Skipped: notNil(pos.Skipped), Readable: readable(pos), Last: last,
 		Tabs: p.tabs(pos.Current), GuideURL: p.cfg.GuideURL, Credentials: len(p.credentials()) > 0,
 	}

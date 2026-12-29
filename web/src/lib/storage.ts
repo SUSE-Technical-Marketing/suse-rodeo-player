@@ -27,6 +27,15 @@ export class SafeStorage {
     }
   }
 
+  /** Forget every value whose name matches. */
+  clear(names: RegExp): void {
+    let stored: string[] = [];
+    try {
+      stored = Object.keys(this.backing());
+    } catch { /* blocked: there is only the memory */ }
+    for (const key of [...stored, ...this.memory.keys()]) if (names.test(key)) this.set(key, null);
+  }
+
   /** null when missing or not a whole number, never 0 by accident. */
   integer(key: string): number | null {
     const raw = this.get(key);

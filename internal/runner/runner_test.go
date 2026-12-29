@@ -379,3 +379,31 @@ func TestTrackTestOfTheWhole(t *testing.T) {
 		t.Error(chapters, calls)
 	}
 }
+
+func TestEveryStartHasItsOwnName(t *testing.T) {
+	path := t.TempDir() + "/state.json"
+	read := func(chapters ...string) string {
+		s, err := loadState(path, chapters)
+		if err != nil || s.Lab == "" {
+			t.Fatal(s, err)
+		}
+		if err := s.save(path); err != nil {
+			t.Fatal(err)
+		}
+		return s.Lab
+	}
+	first := read("01-a")
+	if read("01-a") != first {
+		t.Error("a restart looks like another lab")
+	}
+	other := read("01-b")
+	if other == first {
+		t.Error("another track looks like the same lab")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if read("01-b") == other {
+		t.Error("a reset looks like the same lab")
+	}
+}

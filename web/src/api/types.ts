@@ -44,6 +44,8 @@ export interface MoveResult {
 }
 
 export interface LabState {
+  /** Another one after a reset or with another track, at the same address. */
+  lab: string;
   title: string;
   chapters: ChapterSummary[];
   current: number;

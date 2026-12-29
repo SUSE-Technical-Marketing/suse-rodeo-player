@@ -1,6 +1,6 @@
 // Runs the player on a sample lab; `mise run backend` runs this file directly.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -15,6 +15,8 @@ export interface Backend {
   studentUrl: string;
   /** Files in here steer the sample track's scripts: solved, slow, break-setup. */
   home: string;
+  /** A lab reset at the same address. */
+  startOver(): Promise<void>;
   stop(): void;
 }
 
@@ -76,14 +78,24 @@ async function start(home: string, args: string[]): Promise<{ url: string; child
 export async function startBackend(options: Options = {}): Promise<Backend> {
   const home = mkdtempSync(join(tmpdir(), "rodeo-player-"));
   const config = prepare(home, options);
-  const [page, student] = await Promise.all([
+  const [first, student] = await Promise.all([
     start(home, ["serve", "--config", config]),
     start(home, ["student", "--port", String(options.studentPort ?? 0)]),
   ]);
+  let page = first;
   return {
     url: page.url,
     studentUrl: student.url,
     home,
+    async startOver() {
+      const gone = new Promise((done) => page.child.once("exit", done));
+      page.child.kill();
+      await gone;
+      rmSync(join(home, "state/state.json"));
+      const port = Number(new URL(page.url).port);
+      writeFileSync(config, JSON.stringify({ ...JSON.parse(readFileSync(config, "utf8")), port }));
+      page = await start(home, ["serve", "--config", config]);
+    },
     stop() {
       page.child.kill();
       student.child.kill();

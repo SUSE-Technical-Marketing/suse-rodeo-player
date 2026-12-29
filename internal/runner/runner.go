@@ -107,6 +107,9 @@ func (m *Move) stop(message string) *Move {
 
 // Position is the student's place in the track.
 type Position struct {
+	// Lab tells one run of a lab from the next at the same address: browsers
+	// remember things about it.
+	Lab       string
 	Current   int
 	Entered   bool
 	Completed []int
@@ -208,7 +211,11 @@ func checkMachines(c *config.Config, ch *track.Chapter) error {
 func (r *Runner) failedFile() string { return filepath.Join(r.stateDir, "failed") }
 
 func (r *Runner) stateFile() string { return filepath.Join(r.stateDir, "state.json") }
-func (r *Runner) save() error       { return r.state.save(r.stateFile()) }
+
+// Keep writes the student's place down, for a lab that nobody has been in yet.
+func (r *Runner) Keep() error { return r.save() }
+
+func (r *Runner) save() error { return r.state.save(r.stateFile()) }
 
 // installCommands puts the scripts' commands in the state folder: `agent`, which
 // is this program again, and `fail-message`.
@@ -236,7 +243,7 @@ func (r *Runner) installCommands() (string, error) {
 
 // Position is a copy of the student's place.
 func (r *Runner) Position() Position {
-	return Position{r.state.Current, r.state.entered(), slices.Clone(r.state.Completed), slices.Clone(r.state.Skipped)}
+	return Position{r.state.Lab, r.state.Current, r.state.entered(), slices.Clone(r.state.Completed), slices.Clone(r.state.Skipped)}
 }
 
 // Running is the script at work, or nil.

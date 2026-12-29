@@ -26,6 +26,22 @@ test("a returning student lands in the working view", async ({ page, lab }) => {
   await expect(page.locator("#cover")).toBeHidden();
 });
 
+test("a lab that starts over does not find the browser halfway through", async ({ page, lab }) => {
+  await enterLab(page, lab);
+  await page.evaluate(() => localStorage.setItem("rodeo-theme", "dark"));
+  // While the page is open, and while it is not.
+  await lab.startOver();
+  await expect(page.getByRole("button", { name: "Enter lab" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Enter lab" }).click();
+  await page.getByRole("button", { name: "Start mission" }).click();
+  await expect(page.getByText("Chapter 1 is ready")).toBeVisible();
+  await page.goto("about:blank");
+  await lab.startOver();
+  await page.goto(lab.url);
+  await expect(page.getByRole("button", { name: "Enter lab" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("rodeo-theme"))).toBe("dark");
+});
+
 test("a failed check says what is missing, in the step it was run from", async ({ page, lab }) => {
   await enterLab(page, lab);
   await goToStep(page, "Leave a mark");
