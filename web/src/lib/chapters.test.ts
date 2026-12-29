@@ -32,7 +32,7 @@ test("a passed check that sets up the next chapter no longer says it is checking
 });
 
 describe("a move that did not work", () => {
-  const script = { kind: "check", exit: 1, timed_out: false, seconds: 1, output: "missing" } as const;
+  const script = { kind: "check", machine: "", exit: 1, timed_out: false, seconds: 1, output: "missing" } as const;
 
   test("a failed check is explained with its output", () => {
     const s = labState({ last: move({ action: "check", ok: false, scripts: [script], finished: 7 }) });
@@ -44,6 +44,15 @@ describe("a move that did not work", () => {
     const s = labState({ last: move({ action: "check", ok: false, message: "setup failed", scripts }) });
     expect(failedCheck(s)).toBeNull();
     expect(moveFailure(s)).toBe("Setup failed. The setup script exited with 3.");
+  });
+  test("of several machines, those that failed are named", () => {
+    const vega = { ...script, machine: "vega", output: "not ready" };
+    const checks = [{ ...script, exit: 0 }, vega, { ...vega, machine: "polaris", timed_out: true }];
+    expect(failedCheck(labState({ last: move({ action: "check", ok: false, scripts: checks }) }))).toEqual({
+      key: "check:1", output: "vega:\nnot ready\npolaris:\nnot ready", timedOut: true,
+    });
+    const setup = { ...vega, kind: "setup", exit: 3 } as const;
+    expect(moveFailure(labState({ last: move({ ok: false, message: "", scripts: [setup] }) }))).toBe("The setup script on vega exited with 3.");
   });
   test("nothing is reported while the next move runs", () => {
     const s = labState({ busy: "check", last: move({ action: "check", ok: false, scripts: [script] }) });

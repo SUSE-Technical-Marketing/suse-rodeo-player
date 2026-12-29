@@ -1,0 +1,199 @@
+package runner
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
+)
+
+// An ssh that stays on this computer. Each machine has a home of its own; one
+// that has none is down.
+const fakeSSH = `#!/bin/bash
+while [ "$1" != -T ]; do shift; done
+shift 5
+cd "$(dirname "$0")/$1" 2>/dev/null || { echo "ssh: connect to host $1: No route to host" >&2; exit 255; }
+HOME=$PWD sh -c "$2" # no exec: killing ssh does not kill what runs there
+`
+
+// newCluster has one chapter with these scripts, by file name.
+func newCluster(t *testing.T, scripts map[string]string) *lab {
+	t.Helper()
+	l := &lab{t: t, dir: t.TempDir()}
+	write(t, l.dir+"/track/01-one/assignment.md", "one")
+	for name, text := range scripts {
+		write(t, l.dir+"/track/01-one/"+name, text)
+	}
+	write(t, l.dir+"/net/ssh", fakeSSH)
+	for _, home := range []string{"home", "net/vega", "net/polaris"} {
+		if err := os.MkdirAll(l.dir+"/"+home, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := New(&config.Config{
+		TrackDir: l.dir + "/track", Host: "kvm-host", Home: l.dir + "/home", CheckTimeout: 60, Track: true,
+		Machines: map[string]config.Machine{
+			"vega":    {Scripts: "vega", Environment: map[string]string{"RANCHER_HOSTNAME": "it's $polaris"}},
+			"polaris": {Scripts: "polaris"}, "down": {Scripts: "down"},
+		},
+	}, l.dir+"/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ssh = l.dir + "/net/ssh"
+	l.Runner = r
+	return l
+}
+
+func (l *lab) run(kind track.Kind) Run {
+	l.t.Helper()
+	run, err := l.scripts(0, kind)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return run
+}
+
+func TestAScriptOnAnotherMachine(t *testing.T) {
+	l := newCluster(t, map[string]string{"check-vega": `#!/bin/bash
+echo "$PWD|$RANCHER_HOSTNAME|$LANG|$(cat; echo no input)"
+agent variable set A "two
+lines & 'é'"
+agent variable set EMPTY ""
+[ "$(agent variable get A)" = "two
+lines & 'é'" ] && [ -z "$(agent variable get EMPTY)" ] && echo same
+agent variable get NONE; echo "code $?"
+agent nonsense; echo "code $?"
+echo "$0"
+exit 7
+`})
+	s := l.run(track.Check)[0]
+	out := strings.Split(s.Output, "\n")
+	want := []string{l.dir + "/net/vega|it's $polaris|C.UTF-8|no input", "same", "code 1", `agent: unsupported command "nonsense"`}
+	if s.Exit != 7 || s.Machine != "vega" || !slices.Equal(out[:4], want) || out[len(out)-3] != "code 2" {
+		t.Errorf("%+v", s)
+	}
+	if v, _ := l.Variables(); v["A"] != "two\nlines & 'é'" {
+		t.Errorf("%q", v)
+	}
+	if _, err := os.Stat(filepath.Dir(out[len(out)-2])); !os.IsNotExist(err) {
+		t.Error("left on the machine:", out, err)
+	}
+}
+
+func TestMachinesWorkAtTheSameTime(t *testing.T) {
+	wait := `until V=$(agent variable get %); do sleep .05; done; echo "$V"`
+	l := newCluster(t, map[string]string{
+		"setup-kvm-host": "agent variable set ONE 1\n" + strings.Replace(wait, "%", "TWO", 1),
+		"setup-polaris":  strings.Replace(wait, "%", "ONE", 1) + "\nagent variable set TWO 2",
+		"setup-vega":     strings.Replace(wait, "%", "TWO", 1),
+	})
+	run := l.run(track.Setup)
+	if !run.OK() || len(run) != 3 || run[0].Output != "2\n" || run[1].Output != "1\n" || run[2].Output != "2\n" {
+		t.Errorf("%+v %+v %+v", run[0], run[1], run[2])
+	}
+}
+
+func TestManyQuestionsAtOnce(t *testing.T) {
+	l := newCluster(t, map[string]string{"setup-vega": `for i in $(seq 30); do { agent variable set V$i $i; [ "$(agent variable get V$i)" = $i ] || echo wrong $i; } & done; wait`})
+	if run := l.run(track.Setup); !run.OK() || run[0].Output != "" {
+		t.Errorf("%+v", run[0])
+	}
+	if v, _ := l.Variables(); len(v) != 30 {
+		t.Error(len(v))
+	}
+}
+
+func TestAllChecksMustPass(t *testing.T) {
+	l := newCluster(t, map[string]string{"check-kvm-host": "exit 0", "check-vega": `[ -e ok ] || fail-message "make ok"`})
+	l.passes(l.Enter())
+	m := l.fails("check failed", l.Check)
+	if s := m.Scripts.Failed(); s.Machine != "vega" || s.Exit != 1 || s.Output != "FAIL: make ok\n" {
+		t.Errorf("%+v", s)
+	}
+	write(t, l.dir+"/net/vega/ok", "")
+	l.passes(l.Check())
+}
+
+func TestFailMessageOnTheLabHost(t *testing.T) {
+	l := newCluster(t, map[string]string{"check-kvm-host": `[ -e "$HOME/ok" ] || fail-message "not yet"; echo end`})
+	if s := l.run(track.Check)[0]; s.Exit != 1 || s.Output != "FAIL: not yet\nend\n" {
+		t.Errorf("%+v", s)
+	}
+	write(t, l.dir+"/home/ok", "")
+	if s := l.run(track.Check)[0]; !s.OK() {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestAMachineThatIsAway(t *testing.T) {
+	l := newCluster(t, map[string]string{"check-down": "exit 0"})
+	s := l.run(track.Check)[0]
+	if s.OK() || s.Exit != 255 || !strings.Contains(s.Output, "No route") || !strings.Contains(s.Output, "the connection to this machine failed") {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestATimeoutStopsTheScriptThereToo(t *testing.T) {
+	l := newCluster(t, map[string]string{"check-vega": "echo $$ > pid; echo busy; sleep 60 & wait"})
+	l.checkTimeout = time.Second
+	s := l.run(track.Check)[0]
+	if !s.TimedOut || s.OK() || !strings.HasPrefix(s.Output, "busy\n") || s.Took > 5*time.Second {
+		t.Errorf("%+v", s)
+	}
+	l.gone("net/vega/pid")
+}
+
+// gone waits until the script whose process number is in the file has ended.
+func (l *lab) gone(file string) {
+	l.t.Helper()
+	raw, _ := os.ReadFile(l.dir + "/" + file)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	for range 100 {
+		if syscall.Kill(-pid, 0) != nil {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	l.t.Error("it still runs")
+}
+
+func TestWhatAScriptLeavesRunning(t *testing.T) {
+	l := newCluster(t, map[string]string{"setup-vega": "sleep 20 & echo started"})
+	if s := l.run(track.Setup)[0]; !s.OK() || s.Output != "started\n" || s.Took > 5*time.Second {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestUnknownMachines(t *testing.T) {
+	for name, text := range map[string]string{
+		"check-vega.sh": "", "check-orion": "", "assignment.md": "---\ntabs: [{title: T, type: terminal, hostname: orion}]\n---\n",
+	} {
+		dir := t.TempDir()
+		write(t, dir+"/track/01-one/assignment.md", "one")
+		write(t, dir+"/track/01-one/"+name, text)
+		c := &config.Config{TrackDir: dir + "/track", Host: "kvm-host", Track: true, Machines: map[string]config.Machine{"vega": {Scripts: "vega"}}}
+		if _, err := New(c, dir+"/state"); err == nil || !strings.Contains(err.Error(), "only kvm-host, vega") {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestAShutdownStopsTheScript(t *testing.T) {
+	// Its parent is the shell of remote.sh, which gets the signal.
+	l := newCluster(t, map[string]string{"setup-vega": "echo $$ > pid; kill $PPID; sleep 30"})
+	if s := l.run(track.Setup)[0]; s.OK() || s.Took > 5*time.Second {
+		t.Errorf("%+v", s)
+	}
+	l.gone("net/vega/pid")
+}

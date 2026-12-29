@@ -13,6 +13,8 @@
   "probes": {
     "8443": "https://192.168.122.10:443/",
     "30002": "https://192.168.122.9:30002/",
+    "vega:terminal": "tcp://192.168.122.9:22",
+    "vega:editor": "tcp://192.168.122.9:22",
     "terminal": "http://127.0.0.1:7682/healthz",
     "editor": "http://127.0.0.1:7682/healthz"
   },
@@ -42,5 +44,12 @@
     "hv": "hv.127-0-0-1.sslip.io",
     "rancher": "rancher.127-0-0-1.sslip.io"
   },
-  "home": "/srv/student"
+  "home": "/srv/student",
+  "machines": {
+    "vega": {
+      "student": "root@192.168.122.9",
+      "scripts": "root@192.168.122.9",
+      "environment": { "RANCHER_HOSTNAME": "polaris" }
+    }
+  }
 }

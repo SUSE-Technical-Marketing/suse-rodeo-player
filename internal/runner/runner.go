@@ -8,8 +8,13 @@
 //   - Skip runs, for every chapter before the target, what the student did not:
 //     setup, solve and cleanup. A failing setup or solve stops it there.
 //
-// Scripts run in their chapter's folder with an environment of their own: PATH
-// with the `agent` command first, HOME, KUBECONFIG and where the variables are.
+// A chapter can have such a script for several of the lab's machines. They run at
+// the same time, since one may wait for a variable that another sets, and all of
+// them must pass.
+//
+// Those of the lab host run in their chapter's folder with an environment of their own: PATH
+// with the `agent` and `fail-message` commands first, HOME, KUBECONFIG and where
+// the variables are. Those of other machines run there; see remote.go.
 // Nothing here writes a script's output to disk, because scripts print passwords.
 //
 // One move at a time: the caller sees to that. Running may be called meanwhile.
@@ -19,6 +24,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -49,6 +56,7 @@ func (e RefusedError) Error() string { return string(e) }
 // Script is what one script did.
 type Script struct {
 	Chapter  int
+	Machine  string // as the track calls it
 	Kind     track.Kind
 	Exit     int
 	Output   string
@@ -56,21 +64,35 @@ type Script struct {
 	Took     time.Duration
 }
 
-// OK reports whether the script passed. A chapter without the script passes too.
-func (s *Script) OK() bool { return s == nil || (s.Exit == 0 && !s.TimedOut) }
+// OK reports whether the script passed.
+func (s *Script) OK() bool { return s.Exit == 0 && !s.TimedOut }
+
+// Run is one kind of script on every machine that has it.
+type Run []*Script
+
+// Failed is the first script that did not pass, or nil.
+func (r Run) Failed() *Script {
+	for _, s := range r {
+		if !s.OK() {
+			return s
+		}
+	}
+	return nil
+}
+
+// OK reports whether all passed. No scripts pass too.
+func (r Run) OK() bool { return r.Failed() == nil }
 
 // Move is what entering, Check, Next or Skip did, script by script.
 type Move struct {
 	OK      bool
 	Message string
-	Scripts []*Script
+	Scripts Run
 }
 
-func (m *Move) add(s *Script) *Script {
-	if s != nil {
-		m.Scripts = append(m.Scripts, s)
-	}
-	return s
+func (m *Move) add(r Run) Run {
+	m.Scripts = append(m.Scripts, r...)
+	return r
 }
 
 func (m *Move) stop(message string) *Move {
@@ -96,9 +118,10 @@ type Running struct {
 type Runner struct {
 	Chapters []track.Chapter
 
+	cfg          *config.Config
+	ssh          string
 	stateDir     string
 	varsFile     string
-	sandboxID    string
 	env          []string
 	checkTimeout time.Duration
 	maxOutput    int
@@ -111,13 +134,18 @@ type Runner struct {
 // New loads the track and the lab's progress. Its files go in stateDir, so that
 // a track test can keep its own beside the student's.
 func New(c *config.Config, stateDir string) (*Runner, error) {
-	chapters, err := track.Load(c.TrackDir, c.Host, !c.Track)
+	chapters, err := track.Load(c.TrackDir, !c.Track)
 	if err != nil {
 		return nil, err
 	}
+	for i := range chapters {
+		if err := checkMachines(c, &chapters[i]); err != nil {
+			return nil, err
+		}
+	}
 	r := &Runner{
-		Chapters: chapters, stateDir: stateDir, varsFile: filepath.Join(stateDir, "vars.json"),
-		sandboxID: c.SandboxID, checkTimeout: time.Duration(c.CheckTimeout) * time.Second, maxOutput: maxOutput,
+		Chapters: chapters, cfg: c, ssh: "ssh", stateDir: stateDir, varsFile: filepath.Join(stateDir, "vars.json"),
+		checkTimeout: time.Duration(c.CheckTimeout) * time.Second, maxOutput: maxOutput,
 	}
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return nil, err
@@ -125,11 +153,11 @@ func New(c *config.Config, stateDir string) (*Runner, error) {
 	if err := os.Chmod(stateDir, 0o700); err != nil { //nolint:gosec // a folder needs x
 		return nil, err
 	}
-	bin, err := r.installAgent()
+	bin, err := r.installCommands()
 	if err != nil {
 		return nil, err
 	}
-	r.env = []string{"PATH=" + bin + ":" + systemPath, "HOME=" + c.Home, "LANG=C.UTF-8", vars.EnvFile + "=" + r.varsFile}
+	r.env = []string{"PATH=" + bin + ":" + systemPath, "HOME=" + c.Home, "LANG=C.UTF-8", vars.EnvFile + "=" + r.varsFile, "RODEO_PLAYER_FAILED=" + r.failedFile()}
 	if c.Kubeconfig != "" {
 		r.env = append(r.env, "KUBECONFIG="+c.Kubeconfig)
 	}
@@ -141,11 +169,33 @@ func New(c *config.Config, stateDir string) (*Runner, error) {
 	return r, err
 }
 
+// checkMachines makes sure that the lab has every machine the chapter names. A
+// check for one it does not have would never run, and so never fail.
+func checkMachines(c *config.Config, ch *track.Chapter) error {
+	for _, scripts := range ch.Scripts {
+		for _, s := range scripts {
+			if err := c.CheckScript(s.Machine); err != nil {
+				return fmt.Errorf("%s: %w", s.Path, err)
+			}
+		}
+	}
+	for _, t := range ch.Tabs {
+		if err := c.CheckTab(t.Type, t.Hostname); err != nil {
+			return fmt.Errorf("%s: tab %q: %w", ch.Dir, t.Title, err)
+		}
+	}
+	return nil
+}
+
+// failedFile is there once the script of the lab host called fail-message.
+func (r *Runner) failedFile() string { return filepath.Join(r.stateDir, "failed") }
+
 func (r *Runner) stateFile() string { return filepath.Join(r.stateDir, "state.json") }
 func (r *Runner) save() error       { return r.state.save(r.stateFile()) }
 
-// installAgent puts an `agent` command in the state folder: this program again.
-func (r *Runner) installAgent() (string, error) {
+// installCommands puts the scripts' commands in the state folder: `agent`, which
+// is this program again, and `fail-message`.
+func (r *Runner) installCommands() (string, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -155,11 +205,16 @@ func (r *Runner) installAgent() (string, error) {
 		return "", err
 	}
 	shim := fmt.Sprintf("#!/bin/sh\nexec '%s' agent \"$@\"\n", strings.ReplaceAll(self, "'", `'\''`))
-	path := filepath.Join(bin, "agent")
-	if err := os.WriteFile(path, []byte(shim), 0o700); err != nil { //nolint:gosec // it is run
-		return "", err
+	for name, text := range map[string]string{"agent": shim, "fail-message": failMessage} {
+		path := filepath.Join(bin, name)
+		if err := os.WriteFile(path, []byte(text), 0o700); err != nil { //nolint:gosec // it is run
+			return "", err
+		}
+		if err := os.Chmod(path, 0o700); err != nil { //nolint:gosec // it is run
+			return "", err
+		}
 	}
-	return bin, os.Chmod(path, 0o700) //nolint:gosec // it is run
+	return bin, nil
 }
 
 // Position is a copy of the student's place.
@@ -186,8 +241,8 @@ func (r *Runner) Variables() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, set := values["_SANDBOX_ID"]; !set && r.sandboxID != "" {
-		values["_SANDBOX_ID"] = r.sandboxID
+	if _, set := values["_SANDBOX_ID"]; !set && r.cfg.SandboxID != "" {
+		values["_SANDBOX_ID"] = r.cfg.SandboxID
 	}
 	return values, nil
 }
@@ -195,46 +250,88 @@ func (r *Runner) Variables() (map[string]string, error) {
 // SetVariables adds values, as the chapters' `agent variable set` does.
 func (r *Runner) SetVariables(values map[string]string) error { return vars.Set(r.varsFile, values) }
 
-// Render gives a chapter's text for the page. urls maps a tab's port to its address.
-func (r *Runner) Render(chapter int, urls map[string]string) (string, error) {
+// Render gives a chapter's text for the page.
+func (r *Runner) Render(chapter int) (string, error) {
 	values, err := r.Variables()
 	if err != nil {
 		return "", err
 	}
-	return track.Render(r.Chapters[chapter].Body, values, urls), nil
+	return track.Render(r.Chapters[chapter].Body, values, r.cfg.TabURL), nil
 }
 
-// script runs one of a chapter's scripts. It returns nil when there is none.
-func (r *Runner) script(chapter int, kind track.Kind) (*Script, error) {
+// scripts runs a chapter's scripts of one kind, on all machines at once. It
+// returns none when there are none.
+func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
 	c := &r.Chapters[chapter]
 	if !c.Has(kind) {
-		return nil, nil //nolint:nilnil // a nil *Script is one that passed
+		return nil, nil
 	}
-	argv := []string{"/bin/bash", c.Scripts[kind]}
-	if syscall.Access(c.Scripts[kind], xOK) == nil {
-		argv = argv[1:]
-	}
+	r.setRunning(&Running{chapter, kind})
+	defer r.setRunning(nil)
 	timeout := scriptTimeout
 	if kind == track.Check {
 		timeout = r.checkTimeout
 	}
-	r.setRunning(&Running{chapter, kind})
-	defer r.setRunning(nil)
-	res, err := run(argv, c.Path, r.env, timeout, r.maxOutput)
+	todo := c.Scripts[kind]
+	done, errs := make(Run, len(todo)), make([]error, len(todo))
+	var all sync.WaitGroup
+	for i, s := range todo {
+		all.Go(func() {
+			res, err := r.script(s, c.Path, timeout)
+			if err != nil {
+				errs[i] = fmt.Errorf("%s-%s of %s: %w", kind, s.Machine, c.Dir, err)
+				return
+			}
+			if res.timedOut {
+				res.output += fmt.Sprintf("\n[rodeo player] %s timed out after %gs and was killed\n", kind, timeout.Seconds())
+			}
+			done[i] = &Script{chapter, s.Machine, kind, res.code, res.output, res.timedOut, res.took}
+		})
+	}
+	all.Wait()
+	for _, s := range done {
+		if s != nil {
+			errs = append(errs, r.record(s))
+		}
+	}
+	return done, errors.Join(errs...)
+}
+
+// script runs one script where it belongs.
+func (r *Runner) script(s track.Script, dir string, timeout time.Duration) (result, error) {
+	if m, other := r.cfg.Machines[s.Machine]; other {
+		return r.runRemote(m, s.Path, timeout)
+	}
+	argv := []string{"/bin/bash", s.Path}
+	if syscall.Access(s.Path, xOK) == nil && hasInterpreter(s.Path) {
+		argv = argv[1:]
+	}
+	if err := os.Remove(r.failedFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return result{}, err
+	}
+	res, err := run(argv, dir, r.env, timeout, r.maxOutput)
+	if _, failed := os.Stat(r.failedFile()); failed == nil && res.code == 0 {
+		res.code = 1
+	}
+	return res, err
+}
+
+// hasInterpreter reports whether the script says what runs it.
+func hasInterpreter(path string) bool {
+	f, err := os.Open(filepath.Clean(path))
 	if err != nil {
-		return nil, fmt.Errorf("%s of %s: %w", kind, c.Dir, err)
+		return false
 	}
-	if res.timedOut {
-		res.output += fmt.Sprintf("\n[rodeo player] %s timed out after %gs and was killed\n", kind, timeout.Seconds())
-	}
-	s := &Script{chapter, kind, res.code, res.output, res.timedOut, res.took}
-	return s, r.record(s)
+	defer f.Close() //nolint:errcheck // only read
+	start := make([]byte, 2)
+	_, err = io.ReadFull(f, start)
+	return err == nil && string(start) == "#!"
 }
 
 // record notes that a script ran and how it ended, never what it said.
 func (r *Runner) record(s *Script) error {
 	line, err := json.Marshal(map[string]any{
-		"ts": float64(time.Now().UnixMilli()) / 1000, "chapter": r.Chapters[s.Chapter].Dir, "kind": s.Kind,
+		"ts": float64(time.Now().UnixMilli()) / 1000, "chapter": r.Chapters[s.Chapter].Dir, "kind": s.Kind, "machine": s.Machine,
 		"exit": s.Exit, "timed_out": s.TimedOut, "seconds": math.Round(s.Took.Seconds()*100) / 100,
 	})
 	if err != nil {
@@ -252,7 +349,7 @@ func (r *Runner) record(s *Script) error {
 func (r *Runner) Enter() (*Move, error) { return r.enter(&Move{}) }
 
 func (r *Runner) enter(m *Move) (*Move, error) {
-	setup, err := r.script(r.state.Current, track.Setup)
+	setup, err := r.scripts(r.state.Current, track.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +370,7 @@ func (r *Runner) Check() (*Move, error) {
 	if !r.Chapters[r.state.Current].Has(track.Check) {
 		return nil, RefusedError("this chapter has no check; use next()")
 	}
-	check, err := r.script(r.state.Current, track.Check)
+	check, err := r.scripts(r.state.Current, track.Check)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +395,7 @@ func (r *Runner) Next() (*Move, error) {
 // advance completes the current chapter and enters the next.
 func (r *Runner) advance(m *Move) (*Move, error) {
 	here := r.state.Current
-	cleanup, err := r.script(here, track.Cleanup)
+	cleanup, err := r.scripts(here, track.Cleanup)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +424,7 @@ func (r *Runner) Skip(target int) (*Move, error) {
 			if kind == track.Setup && entered {
 				continue
 			}
-			s, err := r.script(i, kind)
+			s, err := r.scripts(i, kind)
 			if err != nil {
 				return nil, err
 			}

@@ -33,7 +33,7 @@ func open(t *testing.T) *page {
 	if err := os.WriteFile(home+"/.bash_profile", []byte("PS1='ready> '; unset HISTFILE\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := httptest.NewServer(Handler(t.TempDir()))
+	s := httptest.NewServer(Handler("ssh", t.TempDir()))
 	t.Cleanup(s.Close)
 	conn, _, err := websocket.Dial(context.Background(), s.URL+Path+"?cols=100&rows=30", nil)
 	if err != nil {
@@ -213,7 +213,7 @@ func TestALargePaste(t *testing.T) {
 }
 
 func TestOtherSitesAreRefused(t *testing.T) {
-	s := httptest.NewServer(Handler(t.TempDir()))
+	s := httptest.NewServer(Handler("ssh", t.TempDir()))
 	defer s.Close()
 	for origin, ok := range map[string]bool{"https://lab.example": true, "https://hv.lab.example": false, "https://evil.example": false, "null": false} {
 		_, res, err := websocket.Dial(context.Background(), s.URL+Path, &websocket.DialOptions{Host: "lab.example", HTTPHeader: http.Header{"Origin": {origin}}})
@@ -223,5 +223,49 @@ func TestOtherSitesAreRefused(t *testing.T) {
 	}
 	if res, err := http.Get(s.URL + Path); err != nil || res.StatusCode < 400 {
 		t.Error("answers a plain request", err)
+	}
+}
+
+func TestAShellOnAnotherMachine(t *testing.T) {
+	dir := t.TempDir()
+	// It stays on this computer. "gone" cannot be reached.
+	ssh := `#!/bin/bash
+while [ $# -gt 2 ]; do shift; done
+[ "$1" = root@vega ] || { echo "ssh: no route to $1"; exit 255; }
+HOME=` + dir + ` SHELL=/bin/bash exec sh -c "$2"
+`
+	if err := os.WriteFile(dir+"/ssh", []byte(ssh), 0o700); err != nil { //nolint:gosec // it is run
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+"/.bash_profile", []byte("cd; PS1='vega> '; unset HISTFILE\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := httptest.NewServer(Handler(dir+"/ssh", t.TempDir()))
+	defer s.Close()
+	dial := func(machine string) *page {
+		conn, _, err := websocket.Dial(context.Background(), s.URL+Path+"?machine="+machine, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.CloseNow() })
+		return &page{t: t, conn: conn, home: dir}
+	}
+	p := dial("root@vega")
+	p.sees("\x1b[?2004h") // pastes wait for Enter there too
+	p.types("echo $PWD:$(shopt -q login_shell && echo login)\r")
+	p.sees(dir + ":login")
+
+	p = dial("gone")
+	p.sees("no route to gone")
+	for {
+		if err := p.read(10 * time.Second); err != nil {
+			if websocket.CloseStatus(err) != websocket.StatusInternalError {
+				t.Error(err)
+			}
+			break
+		}
+	}
+	if _, res, err := websocket.Dial(context.Background(), s.URL+Path+"?machine=-oProxyCommand=x", nil); err == nil || res.StatusCode != http.StatusBadRequest {
+		t.Error("a bad name", err)
 	}
 }

@@ -43,6 +43,7 @@ function freshLab(): void {
   for (const path of [`${HOME}/project`, `${HOME}/project/app.yaml`]) chownSync(path, STUDENT, STUDENT);
   writeFileSync(`${HOME}/project/secret`, "root's\n"); // stays root's
   chmodSync(`${HOME}/project/secret`, 0o600);
+  for (const name of readdirSync(REMOTE)) rmSync(`${REMOTE}/${name}`, { recursive: true });
   writeFileSync(`${REMOTE}/site.conf`, "# site\nport = 80\n");
 }
 
@@ -89,8 +90,8 @@ export async function openStep(page: Page, name: string) {
 export class Terminal {
   readonly screen;
 
-  constructor(private readonly page: Page) {
-    this.screen = page.getByRole("group", { name: "Terminal" }).locator(".xterm-rows");
+  constructor(private readonly page: Page, name = "Terminal") {
+    this.screen = page.getByRole("group", { name }).locator(".xterm-rows");
   }
 
   /** The lines on screen. */
@@ -112,7 +113,7 @@ export class Terminal {
   }
 
   async run(command: string): Promise<void> {
-    await this.page.getByRole("textbox", { name: "Terminal input" }).focus();
+    await this.page.getByRole("textbox", { name: "Terminal input" }).filter({ visible: true }).focus();
     await this.page.keyboard.type(`${command}\n`);
   }
 }

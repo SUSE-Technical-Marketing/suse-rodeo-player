@@ -23,7 +23,7 @@ integration/     browser tests against a whole lab host: Caddy, login, terminal,
 |---|---|
 | `lab` | the lab as the server last described it, and the connection |
 | `guide` | the chapter on screen and the student's place in it |
-| `tabs` | the lab's tabs, their frames, pasting into the terminal |
+| `tabs` | the lab's tabs, their frames, pasting into the terminal used last |
 | `progress` | what this browser remembers: ticks, screens seen, attempts |
 | `preferences` | theme and layout |
 | `health` | whether each part of the lab answers |

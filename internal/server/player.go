@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -95,6 +96,7 @@ type (
 	}
 	scriptView struct {
 		Kind     track.Kind `json:"kind"`
+		Machine  string     `json:"machine"` // "" = the lab host
 		Exit     int        `json:"exit"`
 		TimedOut bool       `json:"timed_out"`
 		Seconds  float64    `json:"seconds"`
@@ -156,7 +158,7 @@ func (p *player) move(action string, target int) {
 	default:
 		view.OK, view.Message = m.OK, m.Message
 		for _, s := range m.Scripts {
-			v := scriptView{Kind: s.Kind, Exit: s.Exit, TimedOut: s.TimedOut, Seconds: math.Round(s.Took.Seconds()*10) / 10}
+			v := scriptView{Kind: s.Kind, Machine: p.elsewhere(s.Machine), Exit: s.Exit, TimedOut: s.TimedOut, Seconds: math.Round(s.Took.Seconds()*10) / 10}
 			if s.Kind == track.Check {
 				v.Output = &s.Output
 			}
@@ -215,7 +217,7 @@ func (p *player) chapter(index int) (*chapterView, error) {
 		return nil, errNoChapter
 	}
 	c := &p.runner.Chapters[index]
-	body, err := p.runner.Render(index, p.cfg.TabURLs)
+	body, err := p.runner.Render(index)
 	if err != nil {
 		return nil, err
 	}
@@ -239,8 +241,17 @@ func (p *player) labTabs(chapter int) []track.Tab {
 
 func (p *player) tabs(chapter int) []tabView {
 	out := []tabView{}
+	shells := map[string]int{}
 	for i, t := range p.labTabs(chapter) {
-		out = append(out, tabView{i, t.Title, t.Type, p.tabURL(t)})
+		address := p.tabURL(t)
+		if t.Type == "terminal" && address != "" {
+			// The page has one shell per address, which it keeps from chapter to
+			// chapter. A second terminal on the same machine is another one.
+			if shells[address]++; shells[address] > 1 {
+				address = withQuery(address, "shell", strconv.Itoa(shells[address]))
+			}
+		}
+		out = append(out, tabView{i, t.Title, t.Type, address})
 	}
 	return out
 }
@@ -248,25 +259,41 @@ func (p *player) tabs(chapter int) []tabView {
 // A path to add to a product's address: absolute, without a host or quotes.
 var tabPath = regexp.MustCompile(`^/[A-Za-z0-9._~%/?=&+-]*$`)
 
+// elsewhere is the machine's name, or "" for the lab host.
+func (p *player) elsewhere(hostname string) string {
+	if p.cfg.Local(hostname) {
+		return ""
+	}
+	return hostname
+}
+
+func withQuery(address, key, value string) string {
+	mark := "?"
+	if strings.Contains(address, "?") {
+		mark = "&"
+	}
+	return address + mark + key + "=" + url.QueryEscape(value)
+}
+
 func (p *player) tabURL(t track.Tab) string {
+	student := p.cfg.Machines[t.Hostname].Student // "" = the lab host
 	switch {
+	case t.Type == "terminal" && p.cfg.TerminalURL != "" && student != "":
+		return withQuery(p.cfg.TerminalURL, "machine", student)
 	case t.Type == "terminal":
 		return p.cfg.TerminalURL
 	case t.Type == "service" && t.Port != nil:
-		url := p.cfg.TabURLs[strconv.Itoa(*t.Port)]
-		if url != "" && t.Path != "/" && tabPath.MatchString(t.Path) && !strings.HasPrefix(t.Path, "//") {
-			return strings.TrimRight(url, "/") + t.Path
+		address := p.cfg.TabURL(t.Hostname, strconv.Itoa(*t.Port))
+		if address != "" && t.Path != "/" && tabPath.MatchString(t.Path) && !strings.HasPrefix(t.Path, "//") {
+			return strings.TrimRight(address, "/") + t.Path
 		}
-		return url
+		return address
 	case t.Type == "code" && p.cfg.FilesURL != "":
-		machine, path := t.Hostname, t.Path
-		if machine == p.cfg.Host {
-			machine = ""
-		}
+		path := t.Path
 		if path == "" {
 			path = "/"
 		}
-		if folder, err := files.NewFolder(machine, path); err == nil {
+		if folder, err := files.NewFolder(student, path); err == nil {
 			return p.cfg.FilesURL + "?" + folder.Query()
 		}
 	}

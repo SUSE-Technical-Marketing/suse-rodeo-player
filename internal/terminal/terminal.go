@@ -1,7 +1,8 @@
 // Package terminal gives the page a shell over a websocket.
 //
-// One connection is one shell: it starts in the student's home, and gets a
-// hangup when the connection ends. Binary messages are what the shell reads and
+// One connection is one shell, on this host or, through ssh with the student's
+// own key, on another machine. It starts in the home there, and gets a hangup
+// when the connection ends. Binary messages are what the shell reads and
 // writes. Text messages come from the page only, as JSON: {"cols", "rows"} when
 // its size changes, and {"ack": n} for every n bytes it has shown. Without those
 // a command like `yes` would fill the browser's memory, and Ctrl+C would come
@@ -18,6 +19,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/machine"
 )
 
 // Path is where the terminal answers.
@@ -30,9 +33,16 @@ const (
 	pingEvery = 20 * time.Second
 )
 
-// Handler serves shells. dir is a folder of this service's own.
-func Handler(dir string) http.Handler {
+// Handler serves shells, on other machines with the ssh command given. dir is a
+// folder of this service's own.
+func Handler(ssh, dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		address := query.Get("machine")
+		if address != "" && !machine.Valid(address) {
+			http.Error(w, "bad machine name", http.StatusBadRequest)
+			return
+		}
 		// Accept refuses pages of other sites. The products count as such, though
 		// their names lie so close that a browser sends the student's cookie along.
 		conn, err := websocket.Accept(w, r, nil)
@@ -41,8 +51,11 @@ func Handler(dir string) http.Handler {
 		}
 		defer conn.CloseNow() //nolint:errcheck // closed already, or gone
 		conn.SetReadLimit(maxInput)
-		query := r.URL.Query()
-		s, err := start(dir, dimension(query.Get("cols"), 80), dimension(query.Get("rows"), 24))
+		command := here(dir)
+		if address != "" {
+			command = there(ssh, address)
+		}
+		s, err := start(command, dimension(query.Get("cols"), 80), dimension(query.Get("rows"), 24))
 		if err != nil {
 			slog.Error("no shell", "error", err)
 			_ = conn.Close(websocket.StatusInternalError, "the shell cannot start")
@@ -98,7 +111,11 @@ func (s *session) run(ctx context.Context) {
 			break
 		}
 	}
-	if ctx.Err() == nil {
+	switch {
+	case ctx.Err() != nil:
+	case s.shell.lost():
+		_ = s.conn.Close(websocket.StatusInternalError, "the machine is away")
+	default:
 		_ = s.conn.Close(websocket.StatusNormalClosure, "the shell ended")
 	}
 }

@@ -57,7 +57,7 @@ func main() {
 	case "test":
 		err = test(args)
 	case "agent":
-		os.Exit(vars.Agent(args, os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), args, os.Stdout, os.Stderr))
 	case "version", "--version":
 		fmt.Println(versionText())
 	case "help", "-h", "--help":
@@ -139,7 +139,7 @@ func serveStudent(args []string) error {
 		return err
 	}
 	mux := http.NewServeMux()
-	mux.Handle(terminal.Path, terminal.Handler(dir))
+	mux.Handle(terminal.Path, terminal.Handler("ssh", dir))
 	mux.Handle(files.Prefix+"/", files.Handler(files.New("ssh", dir)))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok\n") })
 	return listenAndServe(l, mux)
@@ -199,11 +199,12 @@ func test(args []string) error {
 }
 
 func report(w io.Writer, t *runner.ChapterTest) {
-	result := func(s *runner.Script) string {
+	result := func(run runner.Run) string {
+		s := run.Failed()
 		switch {
-		case s == nil:
+		case len(run) == 0:
 			return "-"
-		case s.OK():
+		case s == nil:
 			return "ok"
 		case s.TimedOut:
 			return "timeout"
@@ -215,9 +216,12 @@ func report(w io.Writer, t *runner.ChapterTest) {
 	if !t.FirstCheckOK() {
 		line += fmt.Sprintf("    the check before the solve must %s: it gave %s\n", t.Expect, result(t.FirstCheck))
 	}
-	if !t.FinalCheck.OK() {
-		output := strings.TrimSpace(t.FinalCheck.Output)
-		line += "    " + strings.ReplaceAll(output[max(0, len(output)-2000):], "\n", "\n    ") + "\n"
+	for _, s := range t.FinalCheck {
+		if s.OK() {
+			continue
+		}
+		output := strings.TrimSpace(s.Output)
+		line += "    " + s.Machine + ": " + strings.ReplaceAll(output[max(0, len(output)-2000):], "\n", "\n    ") + "\n"
 	}
 	_, _ = io.WriteString(w, line)
 }

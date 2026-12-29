@@ -23,7 +23,28 @@ was rewritten in Go from its Python version.
 | `version` | prints the version |
 
 `serve`, `set` and `test` read `--config` (default `/etc/rodeo-player/config.json`).
-A track's scripts also get an `agent` command, for `agent variable set KEY VALUE`.
+A track's scripts also get the commands `agent variable set KEY VALUE`, `agent
+variable get KEY`, and `fail-message TEXT`. A script that calls the last one has
+failed, whatever its exit code.
+
+## Labs with several machines
+
+The player runs in one place, the lab host, and reaches the lab's other machines
+with SSH. A track names a machine in two ways:
+
+- **A tab's `hostname`:** a terminal or editor tab opens there, with the student's
+  key. A service tab shows that machine's port.
+- **A script's name:** `check-vega` runs on `vega`, as root, in root's home. All
+  scripts of a kind run at the same time and share their variables at once, so one
+  may wait for what another sets. A chapter passes when all its checks do.
+
+A machine needs `sshd`, `bash`, coreutils and util-linux. Its key must already be
+in place: nothing asks for a password. **A name that the configuration does not have is an
+error at startup**, because a check that never runs would count as passed. So a
+chapter's folder may not hold a stray `check-vega.sh` or `setup-kvm-host.bak`.
+
+When the connection breaks or a script takes too long, the script on the machine
+is killed. What it started with `setsid` stays, as on the lab host.
 
 ## What the installer writes
 
@@ -36,14 +57,15 @@ unknown key is an error, so a change here needs a release of both.
 | `state_dir` | required | progress and variables; root only |
 | `title` | `SUSE Virtualization Rodeo` | the lab's name |
 | `listen`, `port` | `127.0.0.1`, `8680` | loopback only |
-| `host` | `kvm-host` | picks the scripts (`check-<host>`); editor tabs with this hostname open files here |
-| `home`, `kubeconfig` | `/root`, `/root/.rodeo/harvester-kubeconfig` | `HOME` and `KUBECONFIG` of the scripts |
+| `host` | `kvm-host` | what the track calls the lab host itself |
+| `machines` | none | the other machines: a name to `student` and `scripts` (SSH addresses, `[user@]host`; without one, no such tabs or scripts) and `environment` (variables for its scripts) |
+| `home`, `kubeconfig` | `/root`, `/root/.rodeo/harvester-kubeconfig` | `HOME` and `KUBECONFIG` of the lab host's scripts |
 | `sandbox_id` | | the value of `_SANDBOX_ID` in the guide |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
-| `tab_urls` | | a tab's port to the address the browser opens |
+| `tab_urls` | | a tab's port, or `<machine>:<port>`, to the address the browser opens |
 | `terminal_url`, `files_url` | `/terminal`, `/files` | where the front door puts the two parts of `student`; empty for a lab without them |
 | `auth_file`, `hosts` | no login | the login: see below; `hosts` has `player` and one name per product |
-| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up |
+| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on |
 | `track` | `true` | `false` for a lab without chapters |
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`: the tabs where a chapter names none |
 | `guide_url` | | a web guide, for a lab without chapters |
@@ -81,7 +103,8 @@ mise run dev         # in another terminal: the page with live reload; open its 
 cmd/suse-rodeo-player/  the command line
 internal/config/        the configuration file
 internal/track/         reads chapters; variables, buttons and outline of their text
-internal/runner/        runs a track's scripts and keeps the student's place
+internal/runner/        runs a track's scripts, here and on other machines, and keeps the student's place
+internal/machine/       the ssh command line
 internal/server/        the page's API, lab health and the lock
 internal/auth/          cookies, tickets, and the limit on wrong links
 internal/files/         the editor tabs' files, here and over SSH

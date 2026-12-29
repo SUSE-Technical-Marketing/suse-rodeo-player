@@ -2,14 +2,15 @@ package vars
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
 func TestAgent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vars.json")
-	t.Setenv(EnvFile, path)
 	for _, c := range []struct {
 		args []string
 		code int
@@ -24,7 +25,7 @@ func TestAgent(t *testing.T) {
 		{[]string{"checkpoint"}, 2, ""},
 	} {
 		var out, errs bytes.Buffer
-		if code := Agent(c.args, &out, &errs); code != c.code || out.String() != c.out || (code == 2) != (errs.Len() > 0) {
+		if code := Agent(path, c.args, &out, &errs); code != c.code || out.String() != c.out || (code == 2) != (errs.Len() > 0) {
 			t.Errorf("%v: %d %q %q", c.args, code, out.String(), errs.String())
 		}
 	}
@@ -34,8 +35,23 @@ func TestAgent(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".tmp-*")); left != nil {
 		t.Error("left behind", left)
 	}
-	t.Setenv(EnvFile, "")
-	if Agent([]string{"variable", "get", "B"}, &bytes.Buffer{}, &bytes.Buffer{}) != 2 {
+	if Agent("", []string{"variable", "get", "B"}, &bytes.Buffer{}, &bytes.Buffer{}) != 2 {
 		t.Error("works outside a chapter's script")
+	}
+}
+
+func TestSetFromSeveralSides(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vars.json")
+	var all sync.WaitGroup
+	for i := range 50 {
+		all.Go(func() {
+			if err := Set(path, map[string]string{fmt.Sprint("V", i): "x"}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	all.Wait()
+	if values, err := Read(path); err != nil || len(values) != 50 {
+		t.Error(len(values), err)
 	}
 }

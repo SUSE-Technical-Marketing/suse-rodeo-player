@@ -53,10 +53,12 @@ accounts() { # root, and the student the installer would create
   done
   mount -t tmpfs -o mode=755 tmpfs /run
   mount -t tmpfs -o mode=755 tmpfs /srv
-  mkdir -p /run/sshd /srv/student/.ssh /srv/remote /srv/sshd
+  mount -t tmpfs -o mode=700 tmpfs /root
+  mkdir -p /run/sshd /root/.ssh /srv/student/.ssh /srv/remote /srv/sshd
   ssh-keygen -q -t ed25519 -N '' -f /srv/student/.ssh/id_ed25519
   ssh-keygen -q -t ed25519 -N '' -f /srv/sshd/host
-  cp /srv/student/.ssh/id_ed25519.pub /srv/sshd/authorized
+  ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/id_ed25519 # for the track's scripts
+  cat /srv/student/.ssh/id_ed25519.pub /root/.ssh/id_ed25519.pub > /srv/sshd/authorized
   chown -R student:student /srv/student
   chmod 700 /srv/student/.ssh
 }
@@ -82,13 +84,21 @@ machines() { # 192.168.122.9 and .10, the lab's machines, on a network of their 
   ip link set lab0 addrgenmode none up
 }
 
-configure() { # what the installer writes, and one more editor tab, on the other machine
+configure() { # what the installer writes, and more in chapter 1 for the other machine, vega
   sed "s|@OUT@|$OUT|" host/config.json > "$OUT/config.json"
   echo '[{"label": "SUSE Rancher Prime", "user": "admin", "password": "pw-123"}]' > "$OUT/credentials.json"
   printf '{"secret": "%s", "token": "%s"}' "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > "$OUT/auth.json"
   cp -r ../e2e/track "$OUT/track"
-  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: root@192.168.122.9\n  path: /srv/remote\n&|' \
-    "$OUT/track/01-arrive/assignment.md"
+  local chapter=$OUT/track/01-arrive
+  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
+    "$chapter/assignment.md"
+  # The two setups run together: this one waits for the other's variable.
+  echo 'agent variable set FROM_HOST "a secret & more"' >> "$chapter/setup-kvm-host"
+  cat > "$chapter/setup-vega" <<'SETUP'
+until secret=$(agent variable get FROM_HOST); do sleep .2; done
+echo "$(id -un)|$RANCHER_HOSTNAME|${SSH_CONNECTION##* 192}|$secret" > /srv/remote/setup
+SETUP
+  echo '[ -e /srv/remote/ready ] || fail-message "vega is not ready"' > "$chapter/check-vega"
 }
 
 services() { # what the installer's systemd units run; the tests start the player themselves

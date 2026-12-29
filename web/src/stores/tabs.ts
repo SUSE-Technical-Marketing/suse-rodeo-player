@@ -36,7 +36,10 @@ export const useTabs = defineStore("tabs", () => {
   const terminals = new Map<string, TerminalHandle>();
 
   watch(tabs, (list) => (activeIndex.value = Math.max(0, Math.min(activeIndex.value, list.length - 1))));
+  /** The terminal the student used last. */
+  let lastTerminal = "";
   watch(active, (tab) => {
+    if (tab?.type === "terminal") lastTerminal = tab.url;
     if (tab?.url && !opened.some((o) => o.url === tab.url)) opened.push({ url: tab.url, title: tab.title, type: tab.type });
   }, { immediate: true });
 
@@ -58,9 +61,14 @@ export const useTabs = defineStore("tabs", () => {
     if (frame) frame.src = tab.url;
   }
 
-  /** Type text at the terminal's prompt, without pressing Enter. False when there is no terminal to reach. */
+  /**
+   * Type text at a terminal's prompt, without pressing Enter. The text does not
+   * say which machine it is for, so it goes to the terminal the student used
+   * last. False when there is no terminal to reach.
+   */
   async function pasteToTerminal(text: string): Promise<boolean> {
-    const tab = tabs.value.find((t) => t.type === "terminal" && t.url);
+    const terminalTabs = tabs.value.filter((t) => t.type === "terminal" && t.url);
+    const tab = terminalTabs.find((t) => t.url === lastTerminal) ?? terminalTabs[0];
     if (!tab) return false;
     show(tabs.value.indexOf(tab));
     await nextTick(); // it may be the first time it is shown, and a hidden tab cannot take the focus

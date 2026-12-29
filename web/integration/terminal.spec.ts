@@ -1,4 +1,4 @@
-import { enterLab, expect, HARVESTER, HOME, openStep, openTab, PLAYER, read, Terminal, test } from "./lab";
+import { enterLab, expect, HARVESTER, HOME, openStep, openTab, PLAYER, read, REMOTE, Terminal, test } from "./lab";
 
 test("typing works, as the student, and the session survives another tab", async ({ page }) => {
   await enterLab(page);
@@ -87,4 +87,28 @@ test("the pages of the products cannot open a terminal", async ({ page }) => {
   expect(await page.evaluate(opens)).toBe(true);
   await page.goto(`${HARVESTER}/`); // signed in here too
   expect(await page.evaluate(opens)).toBe(false);
+});
+
+test("each machine has its own terminal, and a paste goes to the one used last", async ({ page }) => {
+  await enterLab(page);
+  const paste = (await openStep(page, "Say hello")).locator(".paste");
+  await openTab(page, "Vega");
+  const vega = new Terminal(page, "Vega");
+  await vega.ready();
+  await vega.run('echo "$(id -un) ${SSH_CONNECTION% *}" > /srv/remote/who');
+  await expect.poll(() => read(`${REMOTE}/who`)).toMatch(/^root 192\.168\.122\.1 \d+ 192\.168\.122\.9\n$/);
+
+  await openTab(page, "Product");
+  await paste.click();
+  await expect(page.getByRole("tab", { name: "Vega" })).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => vega.text()).toContain('echo "world"');
+  await page.waitForTimeout(500);
+  expect(await vega.output("hello", "world")).toEqual([]); // it waits for Enter here too
+  await page.keyboard.press("Enter");
+  await expect.poll(() => vega.output("hello", "world")).toEqual(["hello", "world"]);
+
+  await openTab(page, "Terminal");
+  expect(await new Terminal(page).output("hello", "world")).toEqual([]);
+  await paste.click();
+  await expect.poll(() => new Terminal(page).text()).toContain('echo "world"');
 });

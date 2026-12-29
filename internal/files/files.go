@@ -28,6 +28,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/machine"
 )
 
 // Limits.
@@ -93,24 +95,23 @@ cat "$t" > "$p" || exit 45
 )
 
 var (
-	// No leading dash: the name becomes an argument of ssh.
-	machineName = regexp.MustCompile(`^(?:[a-z_][a-z0-9_-]{0,31}@)?[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
 	rootPath    = regexp.MustCompile(`^(/|~(/|$))`)
 	versionText = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// Folder is what one editor tab shows: a machine ("" = this host) and a path there.
+// Folder is what one editor tab shows: a machine's address ("" = this host) and a
+// path there.
 type Folder struct{ machine, root string }
 
 // NewFolder checks both names.
-func NewFolder(machine, root string) (Folder, error) {
-	if machine != "" && !machineName.MatchString(machine) {
+func NewFolder(address, root string) (Folder, error) {
+	if address != "" && !machine.Valid(address) {
 		return Folder{}, &Error{http.StatusBadRequest, "bad machine name"}
 	}
 	if !rootPath.MatchString(root) || strings.ContainsRune(root, 0) {
 		return Folder{}, &Error{http.StatusBadRequest, "the folder must start with / or ~"}
 	}
-	return Folder{machine, root}, nil
+	return Folder{address, root}, nil
 }
 
 // Query names the folder in a request to this service.
@@ -147,29 +148,18 @@ type Files struct {
 // and keeps its connections in the folder sockets.
 func New(ssh, sockets string) *Files { return &Files{ssh, sockets} }
 
-func quote(args []string) string {
-	quoted := make([]string, len(args))
-	for i, a := range args {
-		quoted[i] = "'" + strings.ReplaceAll(a, "'", `'"'"'`) + "'"
-	}
-	return strings.Join(quoted, " ")
-}
-
 func (f *Files) run(ctx context.Context, folder Folder, path, script string, data []byte, args ...string) ([]byte, error) {
 	if strings.HasPrefix(path, "/") || strings.ContainsRune(path, 0) || slices.Contains(strings.Split(path, "/"), "..") {
 		return nil, &Error{http.StatusBadRequest, "bad path"}
 	}
 	argv := append([]string{"sh", "-c", script, "sh", folder.root, path}, args...)
 	if folder.machine != "" {
-		argv = []string{
-			f.ssh, "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new",
-			"-o", "ControlMaster=auto", "-o", "ControlPath=" + f.sockets + "/%C", "-o", "ControlPersist=120",
-			folder.machine, quote(argv),
-		}
+		argv = machine.SSH(f.ssh, folder.machine, machine.Quote(argv...), "-T",
+			"-o", "ControlMaster=auto", "-o", "ControlPath="+f.sockets+"/%C", "-o", "ControlPersist=120")
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // our own scripts; see machineName
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // our own scripts; see machine.Valid
 	cmd.WaitDelay = time.Second
 	cmd.Stdin = bytes.NewReader(data)
 	out, err := cmd.Output()

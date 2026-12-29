@@ -2,8 +2,10 @@ package server
 
 import (
 	"crypto/tls"
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -57,7 +59,7 @@ func (h *health) look() *healthView {
 	var probes sync.WaitGroup
 	for i, t := range tabs {
 		v.Items[i].Name = t.Title
-		if url := p.cfg.Probes[probeKey(t)]; url != "" {
+		if url := p.cfg.Probes[p.probeKey(t)]; url != "" {
 			probes.Go(func() {
 				ok := h.probe(url)
 				v.Items[i].OK = &ok
@@ -84,16 +86,20 @@ func (h *health) look() *healthView {
 	return v
 }
 
-func probeKey(t track.Tab) string {
+func (p *player) probeKey(t track.Tab) string {
+	var part string
 	switch {
 	case t.Type == "terminal":
-		return "terminal"
+		part = "terminal"
 	case t.Type == "code":
-		return "editor"
+		part = "editor"
 	case t.Port != nil:
-		return strconv.Itoa(*t.Port)
+		part = strconv.Itoa(*t.Port)
 	}
-	return ""
+	if name := p.elsewhere(t.Hostname); name != "" {
+		return name + ":" + part
+	}
+	return part
 }
 
 var prober = &http.Client{
@@ -105,8 +111,17 @@ var prober = &http.Client{
 	},
 }
 
-// probe reports whether url answers with anything but a server error.
+// probe reports whether url answers with anything but a server error. A
+// tcp://host:port only has to accept a connection: for ssh.
 func probe(url string) bool {
+	if address, ok := strings.CutPrefix(url, "tcp://"); ok {
+		conn, err := net.DialTimeout("tcp", address, probeTimeout)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return false

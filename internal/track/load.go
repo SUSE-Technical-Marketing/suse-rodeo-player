@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 // Kind is one of a chapter's scripts.
 type Kind string
 
-// The scripts a chapter can have, as <kind>-<host> beside its text.
+// The scripts a chapter can have, as <kind>-<machine> beside its text.
 const (
 	Setup   Kind = "setup"
 	Check   Kind = "check"
@@ -47,11 +48,17 @@ type Chapter struct {
 	Difficulty string
 	Tabs       []Tab
 	Body       string
-	Scripts    map[Kind]string
+	Scripts    map[Kind][]Script
 }
 
-// Has reports whether the chapter brings this script.
-func (c *Chapter) Has(kind Kind) bool { return c.Scripts[kind] != "" }
+// Script is one script of a chapter, for one machine.
+type Script struct {
+	Machine string // as its file name has it
+	Path    string
+}
+
+// Has reports whether the chapter brings such a script, for any machine.
+func (c *Chapter) Has(kind Kind) bool { return len(c.Scripts[kind]) > 0 }
 
 var (
 	chapterDir = regexp.MustCompile(`^\d+-[a-z0-9][a-z0-9-]*$`)
@@ -60,9 +67,9 @@ var (
 	unicodeEsc = regexp.MustCompile(`\\U[0-9a-fA-F]{8}|\\u[0-9a-fA-F]{4}`)
 )
 
-// Load returns the track's chapters in the order of their folder names, with
-// the scripts they have for host. No chapters is an error unless allowEmpty.
-func Load(dir, host string, allowEmpty bool) ([]Chapter, error) {
+// Load returns the track's chapters in the order of their folder names. No
+// chapters is an error unless allowEmpty.
+func Load(dir string, allowEmpty bool) ([]Chapter, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -85,10 +92,8 @@ func Load(dir, host string, allowEmpty bool) ([]Chapter, error) {
 		if c.Title == "" {
 			c.Title = e.Name()
 		}
-		for _, k := range kinds {
-			if script := filepath.Join(path, string(k)+"-"+host); isFile(script) {
-				c.Scripts[k] = script
-			}
+		if err := c.findScripts(); err != nil {
+			return nil, err
 		}
 		chapters = append(chapters, *c)
 	}
@@ -96,6 +101,23 @@ func Load(dir, host string, allowEmpty bool) ([]Chapter, error) {
 		return nil, fmt.Errorf("no NN-slug/assignment.md chapters under %s", dir)
 	}
 	return chapters, nil
+}
+
+// findScripts takes every file named like a script. Whether its machine exists
+// is for the caller to say: skipping one here would make its check a pass.
+func (c *Chapter) findScripts() error {
+	beside, err := os.ReadDir(c.Path)
+	if err != nil {
+		return err
+	}
+	for _, f := range beside {
+		kind, machine, ok := strings.Cut(f.Name(), "-")
+		script := filepath.Join(c.Path, f.Name())
+		if k := Kind(kind); ok && slices.Contains(kinds, k) && isFile(script) {
+			c.Scripts[k] = append(c.Scripts[k], Script{machine, script})
+		}
+	}
+	return nil
 }
 
 func isFile(path string) bool {
@@ -114,7 +136,7 @@ func loadChapter(path string) (*Chapter, error) {
 	}
 	c := &Chapter{
 		Slug: meta.text("slug"), Title: meta.text("title"), Teaser: meta.text("teaser"),
-		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind]string{},
+		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind][]Script{},
 	}
 	for _, t := range meta.list("tabs") {
 		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path")}

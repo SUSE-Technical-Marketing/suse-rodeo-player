@@ -16,16 +16,16 @@ var (
 	button = regexp.MustCompile(`\[button\s+label="(.*?)"(?:\s+variant="[^"]*")?\]\(tab-(\d+)\)`)
 	// A hosted sandbox address: https://<hostname>.<sandbox>.instruqt.io[:port][/path],
 	// the sandbox written out or as the _SANDBOX_ID variable.
-	sandboxURL = regexp.MustCompile(`https?://[A-Za-z0-9-]+\.(?:\[\[\s*Instruqt-Var\s+key="_SANDBOX_ID"[^\]]*\]\]|[A-Za-z0-9-]+)` +
+	sandboxURL = regexp.MustCompile(`https?://([A-Za-z0-9-]+)\.(?:\[\[\s*Instruqt-Var\s+key="_SANDBOX_ID"[^\]]*\]\]|[A-Za-z0-9-]+)` +
 		`\.instruqt\.io(?::(\d+))?(/[^\s"'<>)\]]*)?`)
 	escape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
 )
 
 // Render gives a chapter's text as Markdown for the page: without rmstory's
 // tags, with the lab's own addresses, the variables filled in and the tab
-// buttons as HTML. urls maps a tab's port to its address.
-func Render(body string, values, urls map[string]string) string {
-	body = rewriteSandboxURLs(stripRmstorySpans(body), urls)
+// buttons as HTML. url gives the address of a machine's port, or "".
+func Render(body string, values map[string]string, url func(hostname, port string) string) string {
+	body = rewriteSandboxURLs(stripRmstorySpans(body), url)
 	return button.ReplaceAllStringFunc(fillVariables(body, values), func(s string) string {
 		m := button.FindStringSubmatch(s)
 		tab, err := strconv.Atoi(m[2])
@@ -74,15 +74,15 @@ func stripRmstorySpans(text string) string {
 }
 
 // rewriteSandboxURLs points a hosted sandbox's addresses at this lab: the tab
-// with that port, or else the player. A lab here has no such names.
-func rewriteSandboxURLs(body string, urls map[string]string) string {
+// with that machine and port, or else the player. A lab here has no such names.
+func rewriteSandboxURLs(body string, url func(hostname, port string) string) string {
 	return sandboxURL.ReplaceAllStringFunc(body, func(s string) string {
 		m := sandboxURL.FindStringSubmatch(s)
-		port, path := m[1], m[2]
+		port, path := m[2], m[3]
 		if port == "" {
 			port = "443"
 		}
-		base := urls[port]
+		base := url(m[1], port)
 		if base == "" {
 			base = "/"
 		}

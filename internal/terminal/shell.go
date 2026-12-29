@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"errors"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +13,8 @@ import (
 	"unsafe"
 
 	"github.com/creack/pty"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/machine"
 )
 
 const (
@@ -38,18 +42,36 @@ type shell struct {
 	hang  sync.Once
 }
 
-func start(dir string, cols, rows uint16) (*shell, error) {
-	// Each time again: old temporary files get cleaned up.
-	settings := filepath.Join(dir, "inputrc")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(settings, []byte(inputrc), 0o600); err != nil {
-		return nil, err
-	}
+// here is the command for a shell on this host.
+func here(dir string) *exec.Cmd {
 	cmd := exec.Command("/bin/bash", "-l")
 	cmd.Dir = os.Getenv("HOME")
+	settings := filepath.Join(dir, "inputrc")
+	// Each time again: old temporary files get cleaned up. Without it the shell
+	// works too, but for pastes.
+	if err := errors.Join(os.MkdirAll(dir, 0o700), os.WriteFile(settings, []byte(inputrc), 0o600)); err != nil {
+		slog.Warn("no settings for the shell", "error", err)
+	}
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/bash", "INPUTRC="+settings)
+	return cmd
+}
+
+// remoteShell starts the account's own shell, with the same settings as here.
+const remoteShell = `
+d=${XDG_CACHE_HOME:-$HOME/.cache}/rodeo-player
+if mkdir -p "$d" && printf %s "$1" > "$d/inputrc"; then export INPUTRC="$d/inputrc"; fi 2> /dev/null
+exec "${SHELL:-/bin/bash}" -l
+`
+
+// there is the command for a shell on another machine.
+func there(ssh, address string) *exec.Cmd {
+	argv := machine.SSH(ssh, address, machine.Quote("sh", "-c", remoteShell, "sh", inputrc), "-t", "-o", "LogLevel=ERROR", "-o", "ControlPath=none")
+	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // see machine.Valid
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
+	return cmd
+}
+
+func start(cmd *exec.Cmd, cols, rows uint16) (*shell, error) {
 	tty, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
 	if err == nil {
 		tty, err = pollable(tty)
@@ -59,7 +81,7 @@ func start(dir string, cols, rows uint16) (*shell, error) {
 	}
 	s := &shell{tty: tty, cmd: cmd, gone: make(chan struct{})}
 	go func() {
-		_ = cmd.Wait() // how it ended is the student's business
+		_ = cmd.Wait() // see lost
 		s.ended.Store(true)
 		_ = tty.SetReadDeadline(time.Now().Add(lastWords))
 		close(s.gone)
@@ -90,6 +112,17 @@ func (s *shell) Read(p []byte) (int, error) {
 }
 
 func (s *shell) Write(p []byte) (int, error) { return s.tty.Write(p) }
+
+// lost waits for the shell to end, and reports whether it went with the
+// connection to its machine: ssh has a code of its own for that.
+func (s *shell) lost() bool {
+	select {
+	case <-s.gone:
+		return s.cmd.Path != "/bin/bash" && s.cmd.ProcessState.ExitCode() == 255
+	case <-time.After(patience):
+		return false
+	}
+}
 
 func (s *shell) resize(cols, rows uint16) {
 	// Not with pty.Setsize: that puts it back in blocking mode.

@@ -24,6 +24,8 @@ export interface ChapterSummary {
 
 export interface ScriptResult {
   kind: ScriptKind;
+  /** The machine it ran on; "" for the lab host. */
+  machine: string;
   exit: number;
   timed_out: boolean;
   seconds: number;

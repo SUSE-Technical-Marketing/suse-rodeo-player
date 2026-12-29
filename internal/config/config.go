@@ -10,8 +10,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/machine"
 )
 
 // How long one check may run, in seconds.
@@ -29,15 +35,17 @@ type Config struct {
 	Listen   string `json:"listen"`
 	Port     int    `json:"port"`
 
-	// Host picks the scripts (check-<host>) and names this machine in editor tabs.
+	// Host is what the track calls this machine: check-<host>, and a tab's hostname.
 	Host         string `json:"host"`
 	Home         string `json:"home"`
 	Kubeconfig   string `json:"kubeconfig"`
 	SandboxID    string `json:"sandbox_id"`
 	CheckTimeout int    `json:"check_timeout"`
+	// Machines are the lab's other machines, by the name the track has for them.
+	Machines map[string]Machine `json:"machines"`
 
-	// TabURLs maps a tab's port to the address the browser opens for it: the
-	// public name, never the lab address.
+	// TabURLs maps a tab's port, or <machine>:<port>, to the address the browser
+	// opens for it: the public name, never the lab address.
 	TabURLs     map[string]string `json:"tab_urls"`
 	TerminalURL string            `json:"terminal_url"` // "" = no terminal
 	FilesURL    string            `json:"files_url"`    // "" = no editor tabs
@@ -47,7 +55,8 @@ type Config struct {
 	// Hosts are the public names: "player", and one per product.
 	Hosts map[string]string `json:"hosts"`
 	// Probes maps a tab's port, "terminal" or "editor" to an address on the lab
-	// network that answers while that part is up.
+	// network that answers while that part is up. Those of another machine have
+	// its name before them: <machine>:terminal.
 	Probes map[string]string `json:"probes"`
 
 	// Track is false for a lab without chapters: its tabs and a guide link.
@@ -55,6 +64,14 @@ type Config struct {
 	GuideURL        string   `json:"guide_url"`
 	CredentialsFile string   `json:"credentials_file"`
 	LabTabs         []LabTab `json:"lab_tabs"`
+}
+
+// Machine is one of the lab's other machines, reached with ssh. Both addresses
+// are [user@]host.
+type Machine struct {
+	Student     string            `json:"student"`     // for terminal and editor tabs, with the student's key; "" = none here
+	Scripts     string            `json:"scripts"`     // for the track's scripts, with root's key; "" = none here
+	Environment map[string]string `json:"environment"` // of those scripts
 }
 
 // LabTab is a tab of the lab itself, shown where a chapter names none.
@@ -117,5 +134,87 @@ func (c *Config) Validate() error {
 	case c.AuthFile != "" && c.Hosts["player"] == "":
 		return errors.New("auth_file needs hosts.player")
 	}
+	for name, m := range c.Machines {
+		if err := m.validate(name, c.Host); err != nil {
+			return fmt.Errorf("machines: %s: %w", name, err)
+		}
+	}
+	for _, t := range c.LabTabs {
+		if err := c.CheckTab(t.Type, t.Hostname); err != nil {
+			return fmt.Errorf("lab_tabs: %s: %w", t.Title, err)
+		}
+	}
 	return nil
+}
+
+var (
+	machineName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+	variable    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+)
+
+func (m *Machine) validate(name, host string) error {
+	switch {
+	case name == host:
+		return errors.New("this is the lab host itself")
+	case !machineName.MatchString(name):
+		return errors.New("a name has letters, digits and dashes")
+	case m.Student != "" && !machine.Valid(m.Student):
+		return fmt.Errorf("student: %q is not [user@]host", m.Student)
+	case m.Scripts != "" && !machine.Valid(m.Scripts):
+		return fmt.Errorf("scripts: %q is not [user@]host", m.Scripts)
+	}
+	for k := range m.Environment {
+		if !variable.MatchString(k) {
+			return fmt.Errorf("environment: bad name %q", k)
+		}
+	}
+	return nil
+}
+
+// Local reports whether the track means the lab host by this name.
+func (c *Config) Local(hostname string) bool { return hostname == "" || hostname == c.Host }
+
+// CheckTab reports why a tab for hostname cannot work: a machine nobody knows
+// must not turn into a tab on the wrong one.
+func (c *Config) CheckTab(kind, hostname string) error {
+	if c.Local(hostname) {
+		return nil
+	}
+	m, known := c.Machines[hostname]
+	switch {
+	case !known:
+		return c.unknown(hostname)
+	case (kind == "terminal" || kind == "code") && m.Student == "":
+		return fmt.Errorf("machine %q has no address for the student", hostname)
+	}
+	return nil
+}
+
+// CheckScript reports why a script for hostname cannot run.
+func (c *Config) CheckScript(hostname string) error {
+	if c.Local(hostname) {
+		return nil
+	}
+	m, known := c.Machines[hostname]
+	switch {
+	case !known:
+		return c.unknown(hostname)
+	case m.Scripts == "":
+		return fmt.Errorf("machine %q has no address for scripts", hostname)
+	}
+	return nil
+}
+
+func (c *Config) unknown(hostname string) error {
+	names := append([]string{c.Host}, slices.Sorted(maps.Keys(c.Machines))...)
+	return fmt.Errorf("no machine %q here, only %s", hostname, strings.Join(names, ", "))
+}
+
+// TabURL is the public address of a port of a machine, "" when it has none. A
+// name that is no machine's counts as the lab host: links in a track have those.
+func (c *Config) TabURL(hostname, port string) string {
+	if _, other := c.Machines[hostname]; other {
+		port = hostname + ":" + port
+	}
+	return c.TabURLs[port]
 }

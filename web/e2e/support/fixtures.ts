@@ -51,7 +51,8 @@ export const test = base.extend<Options & { lab: Lab }>({
       state: async () => (await fetch(`${b.url}/api/state`)).json(),
     });
     b.stop();
-    rmSync(b.home, { recursive: true, force: true });
+    // The shell may still be writing its history there.
+    rmSync(b.home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   },
   page: async ({ page, lab }, use) => {
     const errors: string[] = [];

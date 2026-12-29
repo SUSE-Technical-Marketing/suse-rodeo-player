@@ -65,7 +65,7 @@ func same(t *testing.T, what string, got, want any) {
 
 func TestARealTrackReadsAsBefore(t *testing.T) {
 	g := readGolden(t)
-	chapters, err := Load("testdata/suse-virt-rodeo", "kvm-host", false)
+	chapters, err := Load("testdata/suse-virt-rodeo", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestARealTrackReadsAsBefore(t *testing.T) {
 		for j, tab := range want.Tabs {
 			same(t, c.Dir+" tab", []any{c.Tabs[j].Title, c.Tabs[j].Type, c.Tabs[j].Port}, []any{tab.Title, tab.Type, tab.Port})
 		}
-		body := Render(c.Body, g.Values, g.URLs)
+		body := Render(c.Body, g.Values, func(_, port string) string { return g.URLs[port] })
 		if body != want.Body {
 			t.Errorf("%s renders differently:\n%s\n--- want\n%s", c.Dir, body, want.Body)
 		}
@@ -107,6 +107,9 @@ func TestOutlines(t *testing.T) {
 }
 
 func TestVariablesAndButtons(t *testing.T) {
+	url := func(hostname, port string) string {
+		return map[string]string{"kvm-host:8443": "https://hv.example/", "vega:443": "https://vega.example/"}[hostname+":"+port]
+	}
 	const pw = `[[ Instruqt-Var key="PW" hostname="kvm-host" ]]`
 	for name, c := range map[string]struct {
 		body   string
@@ -122,8 +125,9 @@ func TestVariablesAndButtons(t *testing.T) {
 		"plain span stays": {`<span class="a">x<span lang="en">y</span></span>`, nil, `<span class="a">xy</span>`},
 		"stray end tag":    {`x</span>`, nil, `x</span>`},
 		"sandbox address":  {`(https://kvm-host.abc123.instruqt.io:8443/dash) https://h.x.instruqt.io`, nil, `(https://hv.example/dash) /`},
+		"another machine":  {`https://vega.abc123.instruqt.io/x`, nil, `https://vega.example/x`},
 	} {
-		if got := Render(c.body, c.values, map[string]string{"8443": "https://hv.example/"}); got != c.want {
+		if got := Render(c.body, c.values, url); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
 		}
 	}
@@ -141,10 +145,10 @@ func write(t *testing.T, path, text string) {
 
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := Load(dir, "kvm-host", false); err == nil {
+	if _, err := Load(dir, false); err == nil {
 		t.Error("a track without chapters loads")
 	}
-	if c, err := Load(dir, "kvm-host", true); err != nil || len(c) != 0 {
+	if c, err := Load(dir, true); err != nil || len(c) != 0 {
 		t.Error("a lab may have no chapters", c, err)
 	}
 	write(t, dir+"/02-b/assignment.md", "---\r\ntitle: 7\r\ntitle: Two\r\ntabs:\r\n- {title: A, port: \"80\"}\r\n---\r\n\r\nBody\r\n")
@@ -153,19 +157,19 @@ func TestLoad(t *testing.T) {
 	write(t, dir+"/01-a/assignment.md", "no front matter")
 	write(t, dir+"/03-c/README.md", "not a chapter")
 	write(t, dir+"/assets/assignment.md", "not a chapter")
-	c, err := Load(dir, "kvm-host", false)
+	c, err := Load(dir, false)
 	if err != nil || len(c) != 2 {
 		t.Fatal(c, err)
 	}
 	if c[0].Title != "01-a" || c[0].Slug != "a" || c[0].Body != "no front matter" {
 		t.Errorf("%+v", c[0])
 	}
-	if c[1].Title != "Two" || c[1].Body != "Body\n" || *c[1].Tabs[0].Port != 80 || !c[1].Has(Check) || c[1].Has(Setup) {
+	if c[1].Title != "Two" || c[1].Body != "Body\n" || *c[1].Tabs[0].Port != 80 || !c[1].Has(Check) || c[1].Has(Solve) || c[1].Scripts[Setup][0].Machine != "other" {
 		t.Errorf("%+v", c[1])
 	}
 	for _, bad := range []string{"---\ntitle: x\n", "---\ntitle: [\n---\n", "---\ntabs: [{port: x}]\n---\n"} {
 		write(t, dir+"/01-a/assignment.md", bad)
-		if _, err := Load(dir, "kvm-host", false); err == nil || !strings.Contains(err.Error(), "01-a") {
+		if _, err := Load(dir, false); err == nil || !strings.Contains(err.Error(), "01-a") {
 			t.Errorf("%q gives %v", bad, err)
 		}
 	}

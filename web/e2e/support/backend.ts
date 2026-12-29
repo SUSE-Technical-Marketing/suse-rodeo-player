@@ -48,12 +48,13 @@ function prepare(home: string, { noTrack = false, port = 0 }: Options): string {
     state_dir: join(home, "state"),
     credentials_file: file("credentials.json", JSON.stringify([{ label: "Product", user: "admin", password: "pw-123" }])),
     guide_url: noTrack ? "https://example.com/guide" : "",
+    machines: { away: { student: "nobody@machine.invalid" } },
     tab_urls: { "8443": "/product/" },
     lab_tabs: [
       { title: "Product", type: "service", port: 8443 },
       { title: "Terminal", type: "terminal" },
       { title: "Editor", type: "code", path: "~/project" },
-      { title: "Away", type: "code", hostname: "nobody@machine.invalid", path: "/" },
+      { title: "Away", type: "code", hostname: "away", path: "/" },
     ],
   }));
   const set = spawnSync(PLAYER, ["set", "--config", config], { input: JSON.stringify({ LAB_PASSWORD: "p&ss<word>" }), encoding: "utf8" });

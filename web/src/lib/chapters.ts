@@ -1,4 +1,4 @@
-import type { Action, ChapterSummary, LabState } from "@/api/types";
+import type { Action, ChapterSummary, LabState, ScriptResult } from "@/api/types";
 
 export type ChapterStatus = "done" | "current" | "ahead";
 
@@ -64,6 +64,8 @@ export function busyLabel(state: LabState): string {
   return BUSY[state.busy];
 }
 
+const didFail = (s: ScriptResult) => s.exit !== 0 || s.timed_out;
+
 export interface FailedCheck {
   /** Tells one finished check from the next. */
   key: string;
@@ -75,9 +77,12 @@ export interface FailedCheck {
 export function failedCheck(state: LabState): FailedCheck | null {
   const { last } = state;
   if (state.busy || !last || last.ok || last.action !== "check") return null;
-  const script = last.scripts.find((s) => s.kind === "check");
-  if (!script || (script.exit === 0 && !script.timed_out)) return null;
-  return { key: `check:${last.finished}`, output: script.output ?? "", timedOut: script.timed_out };
+  const failed = last.scripts.filter((s) => s.kind === "check" && didFail(s));
+  if (!failed.length) return null;
+  // Whoever checks several machines wants to know which one is not right yet.
+  const several = last.scripts.filter((s) => s.kind === "check").length > 1;
+  const output = failed.map((s) => (several ? `${s.machine || "Lab host"}:\n` : "") + (s.output ?? "")).join("\n");
+  return { key: `check:${last.finished}`, output, timedOut: failed.some((s) => s.timed_out) };
 }
 
 /** Why the last move did not finish, for anything but a check the student failed. */
@@ -85,8 +90,8 @@ export function moveFailure(state: LabState): string {
   const { last } = state;
   if (state.busy || !last || last.ok || failedCheck(state)) return "";
   const scripts = last.scripts
-    .filter((s) => s.exit !== 0 || s.timed_out)
-    .map((s) => (s.timed_out ? `The ${s.kind} script timed out.` : `The ${s.kind} script exited with ${s.exit}.`));
+    .filter(didFail)
+    .map((s) => `The ${s.kind} script${s.machine && ` on ${s.machine}`} ${s.timed_out ? "timed out" : `exited with ${s.exit}`}.`);
   const message = last.message && `${last.message[0]!.toUpperCase()}${last.message.slice(1)}.`;
   return [message, ...scripts].filter(Boolean).join(" ") || "Something went wrong on the lab.";
 }

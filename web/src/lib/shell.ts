@@ -36,7 +36,7 @@ export class Shell {
     onState: (state: ShellState) => void,
   ) {
     const { cols, rows } = screen.size();
-    this.socket = new WebSocket(`${url}?cols=${cols}&rows=${rows}`);
+    this.socket = new WebSocket(`${url}${url.includes("?") ? "&" : "?"}cols=${cols}&rows=${rows}`);
     this.socket.binaryType = "arraybuffer";
     this.socket.onopen = () => {
       onState("running");

@@ -19,7 +19,7 @@ import (
 // The test program stands in for the player when a script calls `agent`.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "agent" {
-		os.Exit(vars.Agent(os.Args[2:], os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Args[2:], os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }
@@ -225,7 +225,7 @@ func TestWhatAScriptGets(t *testing.T) {
 	}
 	want := map[string]string{
 		"PATH": l.dir + "/state/bin:" + systemPath, "HOME": l.dir + "/home", "KUBECONFIG": "/kc", "LANG": "C.UTF-8",
-		vars.EnvFile: l.dir + "/state/vars.json",
+		vars.EnvFile: l.dir + "/state/vars.json", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
 	}
 	for _, own := range []string{"PWD", "SHLVL", "_"} { // bash's
 		delete(env, own)
@@ -236,7 +236,7 @@ func TestWhatAScriptGets(t *testing.T) {
 	if pwd, _ := os.ReadFile(l.dir + "/home/pwd"); string(pwd) != l.dir+"/track/01-c1\n" {
 		t.Errorf("runs in %s", pwd)
 	}
-	if text, err := l.Render(0, nil); err != nil || !strings.Contains(text, "192.0.2.10") {
+	if text, err := l.Render(0); err != nil || !strings.Contains(text, "192.0.2.10") {
 		t.Error(text, err)
 	}
 	if v, err := l.Variables(); err != nil || v["_SANDBOX_ID"] != "box" {

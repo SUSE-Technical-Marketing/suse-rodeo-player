@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 // EnvFile tells a chapter script's `agent` where the variables are.
@@ -36,12 +37,21 @@ func Read(path string) (map[string]string, error) {
 	return values, nil
 }
 
-// Set adds values to the file, which stays readable by its owner only.
+// Set adds values to the file, which stays readable by its owner only. Scripts
+// on several machines may do so at once.
 func Set(path string, values map[string]string) error {
 	for k := range values {
 		if !key.MatchString(k) {
 			return fmt.Errorf("invalid variable name %q", k)
 		}
+	}
+	lock, err := os.OpenFile(filepath.Clean(path)+".lock", os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close() //nolint:errcheck // this unlocks it
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
 	}
 	all, err := Read(path)
 	if err != nil {
@@ -73,13 +83,13 @@ func WriteFile(path string, data []byte) error {
 	return err
 }
 
-// Agent is the `agent` command of chapter scripts. It returns the exit code.
-func Agent(args []string, stdout, stderr io.Writer) int {
+// Agent is the `agent` command of chapter scripts, for the variables in the file
+// at path. It returns the exit code.
+func Agent(path string, args []string, stdout, stderr io.Writer) int {
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "agent: "+format+"\n", a...) //nolint:errcheck // nowhere to report it
 		return 2
 	}
-	path := os.Getenv(EnvFile)
 	if path == "" {
 		return fail("%s is not set (only chapter scripts get this agent)", EnvFile)
 	}
