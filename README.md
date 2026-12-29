@@ -62,9 +62,10 @@ with SSH. A track names a machine in two ways:
   student's own browser must reach them. The front door lets the player frame the
   lab's own sites, whatever they say. For another site that refuses frames the
   track has `new_window: true`.
-- **A script's name:** `check-vega` runs on `vega`, as root, in root's home. All
-  scripts of a kind run at the same time, so one may wait for what another does. A
-  chapter passes when all its checks do.
+- **A script's name:** `check-vega` runs on `vega`, as root, in root's home. As on
+  Instruqt, the scripts of a kind run one after another, by the machine's name in
+  alphabetical order. The first that fails is the last to run, except in a cleanup.
+  Each may take the full time. A chapter passes when all its checks do.
 
 A machine needs `sshd`, `bash`, coreutils and util-linux. Its key must already be
 in place: nothing asks for a password. **A name that the configuration does not have is an
