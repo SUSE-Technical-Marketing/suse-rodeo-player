@@ -1,5 +1,6 @@
 // The guide panel: steps, track content, copy and paste, folding, themes.
-import { enterLab, expect, goToStep, openStep, screen, step, test } from "./support/fixtures";
+import type { Locator } from "@playwright/test";
+import { enterLab, expect, goToStep, openStep, run, screen, step, test } from "./support/fixtures";
 
 test.beforeEach(async ({ page, lab }) => enterLab(page, lab));
 
@@ -33,6 +34,32 @@ test("track markup renders: variables, callouts, images and the track's own styl
   await expect(mark.getByAltText("A dot")).toHaveJSProperty("naturalWidth", 1);
   await goToStep(page, "Say hello");
   await expect(step(page, "Say hello").locator(".callout.warning")).toContainText("Mind the gap.");
+});
+
+test("the track's own style stays in the track's text", async ({ page }) => {
+  const font = (part: Locator) => part.first().evaluate((n) => getComputedStyle(n).fontFamily);
+  const mark = step(page, "Leave a mark");
+  await goToStep(page, "Leave a mark");
+  expect(await font(mark.locator(".content p"))).toBe("SUSE, sans-serif");
+  await expect(mark.locator("pre > code")).toHaveCSS("font-family", '"SUSE Mono", monospace');
+  expect(await page.evaluate(async () => (await document.fonts.load('14px "SUSE Mono"')).length)).toBe(1);
+
+  await run(page, "echo plain");
+  expect(await font(screen(page).locator("span"))).toContain("ui-monospace");
+  await page.getByRole("tab", { name: "Editor" }).click();
+  await page.locator(".tree").getByRole("button", { name: "notes.txt", exact: true }).click();
+  expect(await font(page.locator(".cm-line"))).toContain("ui-monospace");
+  expect(await font(page.getByRole("tab", { name: "Editor" }))).toContain("system-ui");
+});
+
+test("a track's stylesheets from elsewhere are not asked for", async ({ page }) => {
+  const refused: string[] = [];
+  page.on("console", (m) => { if (m.text().includes("Content Security Policy")) refused.push(m.text()); });
+  await page.reload();
+  await expect(openStep(page)).toBeVisible();
+  await goToStep(page, "Leave a mark");
+  await expect(step(page, "Leave a mark").locator(".brandmark")).toHaveCSS("letter-spacing", "3px"); // the style is there
+  expect(refused).toEqual([]);
 });
 
 test("pale track colours are made readable in each theme", async ({ page }) => {

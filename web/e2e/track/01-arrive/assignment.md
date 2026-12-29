@@ -17,7 +17,13 @@ tabs:
   hostname: kvm-host
   path: ~/project
 ---
-<style>.brandmark { letter-spacing: 3px; }</style>
+<style type="text/css">
+@import url('https://fonts.googleapis.com/css2?family=SUSE:wght@100..800&family=SUSE+Mono:wght@100..800&display=swap');
+
+* { font-family: 'SUSE', sans-serif; }
+pre, pre *, code, code * { font-family: 'SUSE Mono', monospace; }
+.brandmark { letter-spacing: 3px; }
+</style>
 
 # 🚀 Chapter 1: Arrive
 

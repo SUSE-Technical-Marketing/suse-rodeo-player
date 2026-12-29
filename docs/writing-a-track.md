@@ -66,6 +66,8 @@ Also in the text:
   set. See [variables](#what-a-tracks-scripts-can-use).
 - A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
   `[!CAUTION]` is a coloured note.
+- A `<style>` block styles the text of its chapter, and nothing else on the page. The
+  fonts `SUSE` and `SUSE Mono` are there. A stylesheet from another site is not loaded.
 
 ## The tabs
 
