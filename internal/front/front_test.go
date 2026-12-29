@@ -88,7 +88,13 @@ func TestFront(t *testing.T) {
 		w.Header()["Content-Security-Policy"] = r.URL.Query()["csp"]
 		say("site")(w, r)
 	}))
-	for _, s := range []*httptest.Server{player, student, site} {
+	// One that only knows the name it has on the lab network.
+	inside := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", r.URL.Query().Get("to"))
+		w.Header().Set("Set-Cookie", "S=1; Path=/; Domain=harbor.lan; Secure")
+		_, _ = io.WriteString(w, strings.Join([]string{r.TLS.ServerName, r.Host, r.Header.Get("X-Forwarded-Host"), r.Header.Get("Origin"), r.Header.Get("Referer")}, " "))
+	}))
+	for _, s := range []*httptest.Server{player, student, site, inside} {
 		t.Cleanup(s.Close)
 	}
 	// Caddy remembers certificates by name for as long as the program runs.
@@ -100,6 +106,7 @@ func TestFront(t *testing.T) {
 		Sites: map[string]config.Site{
 			"443":            {Host: "r." + lab, Upstream: site.URL},
 			"rancher.vm:443": {Host: "r." + lab, Upstream: site.URL},
+			"8":              {Host: "h." + lab, Upstream: inside.URL, UpstreamHost: "harbor.lan"},
 		},
 	}
 	t.Cleanup(func() { _ = Stop() })
@@ -136,7 +143,7 @@ func TestFront(t *testing.T) {
 	pool.AppendCertsFromPEM(root)
 
 	// It makes them in the background.
-	for _, name := range []string{lab, "r." + lab} {
+	for _, name := range []string{lab, "r." + lab, "h." + lab} {
 		for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 			status, body, _ := get("https://"+name+"/", in...)
 			if status == 200 {
@@ -179,6 +186,22 @@ func TestFront(t *testing.T) {
 	}
 	if status, body, _ := get("https://" + lab + "/enter"); status != 200 || body != "player "+lab+"/enter" {
 		t.Error("the lab link asks for a login", status, body)
+	}
+	h := "https://h." + lab
+	for to, want := range map[string]string{
+		"https://harbor.lan/a?b=1": h + "/a?b=1", "http://harbor.lan:8080": h, "/a": "/a",
+		"https://harbor.lan.example/": "https://harbor.lan.example/", "https://sso.example/?back=https://harbor.lan/": "https://sso.example/?back=https://harbor.lan/",
+	} {
+		_, body, header := get(h+"/?to="+url.QueryEscape(to), append(in, "Origin", h, "Referer", h+"/x?y")...)
+		if body != "harbor.lan harbor.lan h."+lab+" https://harbor.lan https://harbor.lan/x?y" {
+			t.Errorf("a site with a name of its own gets %q", body)
+		}
+		if header.Get("Location") != want || header.Get("Set-Cookie") != "S=1; Path=/; Secure" {
+			t.Errorf("%s leads to %q with cookie %q", to, header.Get("Location"), header.Get("Set-Cookie"))
+		}
+	}
+	if _, body, _ := get(h+"/", append(in, "Origin", h+".evil.example")...); !strings.Contains(body, h+".evil.example") {
+		t.Errorf("another site passes for this one: %q", body)
 	}
 	if status, body, _ := get("https://other.example/", in...); status == 200 && body != "" {
 		t.Error("a name that is not the lab's:", body)

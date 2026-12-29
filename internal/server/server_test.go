@@ -350,7 +350,7 @@ func TestHealth(t *testing.T) {
 		c.Probes = map[string]string{"8443": "https://10.0.0.10/down", "terminal": "http://127.0.0.1:7681/", "editor": ""}
 	})
 	var probes atomic.Int32
-	l.health.probe = func(url, _ string) bool { probes.Add(1); return !strings.HasSuffix(url, "down") }
+	l.health.probe = func(p config.Probe) bool { probes.Add(1); return !strings.HasSuffix(p.Address, "down") }
 	for range 2 { // the second comes from the first
 		if got := l.get("/api/health").Body.String(); got != `{"checked":true,"ready":false,"items":[{"name":"Harvester","ok":false},{"name":"Terminal","ok":true},{"name":"Files","ok":null}],"setup":"waiting","chapter":0}` {
 			t.Error(got)
@@ -369,12 +369,12 @@ func TestProbe(t *testing.T) {
 	status := 200
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
 	for code, want := range map[int]bool{200: true, 401: true, 404: true, 500: false, 503: false} {
-		if status = code; probe(s.URL, "") != want {
+		if status = code; probe(config.Probe{Address: s.URL}) != want {
 			t.Error(code)
 		}
 	}
 	s.Close()
-	if probe(s.URL, "") || probe(":", "") {
+	if probe(config.Probe{Address: s.URL}) || probe(config.Probe{Address: ":"}) {
 		t.Error("nothing answers there")
 	}
 }
@@ -508,11 +508,11 @@ func TestTooManyWrongLinks(t *testing.T) {
 func TestProbeOfAPort(t *testing.T) {
 	s := httptest.NewServer(http.NotFoundHandler())
 	address := "tcp://" + s.Listener.Addr().String()
-	if !probe(address, "") {
+	if !probe(config.Probe{Address: address}) {
 		t.Error("not up")
 	}
 	s.Close()
-	if probe(address, "") {
+	if probe(config.Probe{Address: address}) {
 		t.Error("still up")
 	}
 }
@@ -523,7 +523,7 @@ func TestHealthOfAnotherMachine(t *testing.T) {
 		c.Probes = map[string]string{"terminal": "up", "vega:terminal": "down"}
 	})
 	l.runner.Chapters[0].Tabs = []track.Tab{{Title: "A", Type: "terminal"}, {Title: "B", Type: "terminal", Hostname: "vega"}}
-	l.health.probe = func(url, _ string) bool { return url == "up" }
+	l.health.probe = func(p config.Probe) bool { return p.Address == "up" }
 	if h := l.health.look(); !*h.Items[0].OK || *h.Items[1].OK || h.Ready {
 		t.Errorf("%+v", h)
 	}
@@ -542,8 +542,24 @@ func TestProbeAsksForTheSite(t *testing.T) {
 	}))
 	defer ingress.Close()
 	for host, want := range map[string]bool{"up.lab.example": true, "down.lab.example": false, "": true} {
-		if got := probe(ingress.URL, host); got != want {
+		if got := probe(config.Probe{Address: ingress.URL, Host: host}); got != want {
 			t.Errorf("%q: %v", host, got)
 		}
+	}
+}
+
+func TestProbeOfASiteWithItsOwnName(t *testing.T) {
+	asked := ""
+	ingress := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.TLS.ServerName + " " + r.Host + r.URL.Path
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, "https://harbor.lan/", http.StatusFound) // a name that nobody here knows
+	}))
+	defer ingress.Close()
+	if !probe(config.Probe{Address: ingress.URL, Host: "harbor.lan", TLS: "harbor.lan"}) || asked != "harbor.lan harbor.lan/login" {
+		t.Error("asked for", asked)
 	}
 }

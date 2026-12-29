@@ -92,7 +92,7 @@ unknown key is an error, so a change here needs a release of both.
 | `sandbox_id` | | the value of `_SANDBOX_ID`, in the guide and for scripts on all machines |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
 | `public_name` | | the player's name on the network, such as `lab.example` |
-| `sites` | none | the lab's own websites: a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to `host` (its public name) and `upstream` (`http(s)://address[:port]` on the lab network) |
+| `sites` | none | the lab's own websites: a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to `host` (its public name), `upstream` (`http(s)://address[:port]` on the lab network) and, for a site that only answers to its own name there, `upstream_host` (that name) |
 | `tab_urls` | none | the same keys, to addresses that students reach without the front door |
 | `auth_file` | no login | the login: see below. `front` needs it |
 | `front` | | `listen` (`:443`), `public_port` (`443`: the port in the addresses students open; set it too when `listen` has another), `certificate` and `key` (PEM files for all the names; without them it signs its own), `data_dir` (`/var/lib/rodeo-player-front`), `student_port` (`7682`) |

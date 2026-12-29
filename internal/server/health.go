@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 )
 
@@ -21,7 +22,7 @@ const (
 // straight to the lab's own addresses, not through the front door.
 type health struct {
 	player *player
-	probe  func(url, host string) bool
+	probe  func(config.Probe) bool
 
 	mu   sync.Mutex // held through a round: never two at once
 	view *healthView
@@ -59,9 +60,9 @@ func (h *health) look() *healthView {
 	var probes sync.WaitGroup
 	for i, t := range tabs {
 		v.Items[i].Name = t.Title
-		if url, host := p.cfg.Probe(p.probeKey(t)); url != "" {
+		if ask := p.cfg.Probe(p.probeKey(t)); ask.Address != "" {
 			probes.Go(func() {
-				ok := h.probe(url, host)
+				ok := h.probe(ask)
 				v.Items[i].OK = &ok
 			})
 		}
@@ -102,20 +103,10 @@ func (p *player) probeKey(t track.Tab) string {
 	return part
 }
 
-var prober = &http.Client{
-	Timeout: probeTimeout,
-	Transport: &http.Transport{
-		DisableKeepAlives: true,
-		// The lab's products sign their own certificates. Nothing is sent to them.
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // see above
-	},
-}
-
-// probe reports whether url answers with anything but a server error. A
-// tcp://host:port only has to accept a connection: for ssh. host is the name to ask
-// for, "" for the one in url.
-func probe(url, host string) bool {
-	if address, ok := strings.CutPrefix(url, "tcp://"); ok {
+// probe reports whether the address answers with anything but a server error. A
+// tcp://host:port only has to accept a connection: for ssh.
+func probe(p config.Probe) bool {
+	if address, ok := strings.CutPrefix(p.Address, "tcp://"); ok {
 		conn, err := net.DialTimeout("tcp", address, probeTimeout)
 		if err != nil {
 			return false
@@ -123,13 +114,25 @@ func probe(url, host string) bool {
 		_ = conn.Close()
 		return true
 	}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequest(http.MethodGet, p.Address, nil)
 	if err != nil {
 		return false
 	}
-	req.Host = host
+	req.Host = p.Host
 	req.Header.Set("User-Agent", "rodeo-player-health")
-	res, err := prober.Do(req)
+	// A redirect to another name is an answer. That name may only exist for browsers.
+	stay := func(next *http.Request, before []*http.Request) error {
+		if next.URL.Host != before[0].URL.Host || len(before) > 9 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	client := &http.Client{Timeout: probeTimeout, CheckRedirect: stay, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		// The lab's products sign their own certificates. Nothing is sent to them.
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: p.TLS}, //nolint:gosec // see above
+	}}
+	res, err := client.Do(req)
 	if err != nil {
 		return false
 	}

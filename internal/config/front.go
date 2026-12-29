@@ -27,6 +27,9 @@ type Front struct {
 type Site struct {
 	Host     string `json:"host"`     // its public name
 	Upstream string `json:"upstream"` // http(s)://address[:port] on the lab network
+	// UpstreamHost is the name the site has on the lab network, where it only
+	// answers to that: behind a cluster's ingress. "" passes on the public name.
+	UpstreamHost string `json:"upstream_host"`
 }
 
 var (
@@ -64,10 +67,10 @@ func (c *Config) validateSites() error {
 	case c.Front.PublicPort < 1 || c.Front.PublicPort > 65535:
 		return fmt.Errorf("front: public_port: %d is not a port", c.Front.PublicPort)
 	}
-	upstreams := map[string]string{}
+	sites := map[string]Site{}
 	for key, s := range c.Sites {
 		_, err := s.UpstreamURL()
-		other, twice := upstreams[s.Host]
+		other, twice := sites[s.Host]
 		switch {
 		case err != nil:
 		case !siteKey.MatchString(key):
@@ -76,23 +79,37 @@ func (c *Config) validateSites() error {
 			err = fmt.Errorf("host: %q is not a host name in small letters", s.Host)
 		case s.Host == c.PublicName:
 			err = errors.New("host: this is the player's own name")
-		case twice && other != s.Upstream:
-			err = fmt.Errorf("host: %s already leads to %s", s.Host, other)
+		case s.UpstreamHost != "" && !publicName.MatchString(s.UpstreamHost):
+			err = fmt.Errorf("upstream_host: %q is not a host name in small letters", s.UpstreamHost)
+		case twice && other != s:
+			err = fmt.Errorf("host: %s already leads to %s", s.Host, strings.TrimSpace(other.Upstream+" "+other.UpstreamHost))
 		}
 		if err != nil {
 			return fmt.Errorf("sites: %s: %w", key, err)
 		}
-		upstreams[s.Host] = s.Upstream
+		sites[s.Host] = s
 	}
 	return nil
 }
 
-// Probe is the address that tells whether a tab's page is up, "" for none, and
-// the name to ask it for: one address may have many sites, as a cluster's ingress
-// does, and answers for a name it does not know whether they are up or not.
-func (c *Config) Probe(key string) (address, host string) {
+// Probe is an address that tells whether a tab's page is up.
+type Probe struct {
+	Address string // "" = nothing to ask
+	// Host is the name to ask for, "" for the one in the address: one address may
+	// have many sites, as a cluster's ingress does, and answers for a name it does
+	// not know whether they are up or not.
+	Host string
+	TLS  string // the name to ask for in the TLS handshake, if any
+}
+
+// Probe is what tells whether the page of the tab with this key is up.
+func (c *Config) Probe(key string) Probe {
 	if address, set := c.Probes[key]; set {
-		return address, ""
+		return Probe{Address: address}
 	}
-	return c.Sites[key].Upstream, c.Sites[key].Host
+	s := c.Sites[key]
+	if s.UpstreamHost != "" {
+		return Probe{s.Upstream, s.UpstreamHost, s.UpstreamHost}
+	}
+	return Probe{Address: s.Upstream, Host: s.Host}
 }
