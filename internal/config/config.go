@@ -27,7 +27,7 @@ const (
 	MaxCheckTimeout     = 3600
 )
 
-// Config is the whole configuration. README.md documents every key.
+// Config is the whole configuration. docs/configuration.md documents every key.
 type Config struct {
 	TrackDir string `json:"track_dir"`
 	StateDir string `json:"state_dir"`

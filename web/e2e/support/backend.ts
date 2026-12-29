@@ -23,13 +23,18 @@ export interface Backend {
 interface Options {
   /** A lab without chapters. */
   noTrack?: boolean;
+  /** Another track than the sample, and the lab's name. */
+  track?: string;
+  title?: string;
+  /** What the lab's health asks, by tab. */
+  probes?: Record<string, string>;
   /** 0 picks a free port. */
   port?: number;
   studentPort?: number;
 }
 
 /** What an installer would put on the lab host. */
-function prepare(home: string, { noTrack = false, port = 0 }: Options): string {
+function prepare(home: string, { noTrack = false, track = join(here, "../track"), title = "Sample Rodeo", probes = {}, port = 0 }: Options): string {
   const file = (name: string, text: string | Uint8Array) => {
     mkdirSync(dirname(join(home, name)), { recursive: true });
     writeFileSync(join(home, name), text);
@@ -41,17 +46,18 @@ function prepare(home: string, { noTrack = false, port = 0 }: Options): string {
   file("project/logo.png", Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0));
   mkdirSync(join(home, "empty"));
   const config = file("config.json", JSON.stringify({
-    title: "Sample Rodeo",
+    title,
+    probes,
     port,
     home,
     kubeconfig: "",
     track: !noTrack,
-    track_dir: noTrack ? join(home, "empty") : join(here, "../track"),
+    track_dir: noTrack ? join(home, "empty") : track,
     state_dir: join(home, "state"),
     credentials_file: file("credentials.json", JSON.stringify([{ label: "Product", user: "admin", password: "pw-123" }])),
     guide_url: noTrack ? "https://example.com/guide" : "",
     machines: { away: { student: "nobody@machine.invalid" } },
-    tab_urls: { "8443": "/product/", "rancher.kvm-host:443": "/rancher/" },
+    tab_urls: { "8443": "/product/", "8080": "/website/", "rancher.kvm-host:443": "/rancher/" },
     lab_tabs: [
       { title: "Product", type: "service", port: 8443 },
       { title: "Terminal", type: "terminal" },

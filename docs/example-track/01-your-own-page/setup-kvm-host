@@ -1,0 +1,26 @@
+#!/bin/bash
+set -e
+mkdir -p ~/website
+cd ~/website
+[ -e index.html ] || cat > index.html <<'HTML'
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Spring fair</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <h1>A new website</h1>
+    <p>Saturday from 10 to 5, on the market square.</p>
+  </body>
+</html>
+HTML
+[ -e style.css ] || cat > style.css <<'CSS'
+body {
+  font-family: sans-serif;
+  text-align: center;
+  padding-top: 15vh;
+  color: #0c322c;
+  background: #eafaf4;
+}
+CSS

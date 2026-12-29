@@ -1,0 +1,180 @@
+# Write a track
+
+A track is a folder with a folder for each chapter. The one in these pages is
+[example-track](example-track): copy it to begin with. The format is
+Instruqt's.
+
+```text
+example-track/
+  01-your-own-page/
+    assignment.md        the chapter's text and tabs
+    setup-kvm-host       prepares the lab for this chapter
+    check-kvm-host       tests what the student did
+    solve-kvm-host       does it for a student who skips the chapter
+  02-a-new-release/
+  03-look-around/        a chapter without scripts
+```
+
+Its website tab needs a web server on the lab host that serves `~/website` on port
+8080: the track does not start one.
+
+Chapters come in the order of their folders: a number, a dash and a name in small
+letters, digits and dashes.
+
+## The text
+
+`assignment.md` starts with settings between two lines of `---`. The rest is Markdown.
+
+```markdown
+---
+title: "Chapter 1: Your own page"
+teaser: Change a website and see it live.
+difficulty: basic
+tabs:
+- title: Website
+  type: service
+  port: 8080
+---
+# Chapter 1: Your own page
+
+The town's **spring fair** opens tomorrow.
+
+# Task 1: Look at the site
+
+[button label="Open the website"](tab-0)
+```
+
+The headings at the top level (`# Title`, or a title above a line of `=====`) make
+the steps:
+
+| Heading | What it becomes |
+|---|---|
+| `Chapter 1: Name`, as the first one | the story at the opening of the chapter |
+| `Task 1: Name` or `Step 1: Name` | a step |
+| `Bonus: Name`, or one that ends in `(optional)` | an optional step |
+| one with the word `credentials` | a card above the steps |
+| `Why ...`, `More information` | "About this chapter", also shown when the chapter is complete |
+| any other | part of the step that comes after it, or of the last step |
+
+These words are also known in Chinese, Japanese, Italian, Portuguese and Spanish. A
+chapter without tasks is one step.
+
+Also in the text:
+
+- `[button label="Open the editor"](tab-1)` opens a tab. The first tab is `tab-0`.
+- `[[ Instruqt-Var key="RELEASE" hostname="kvm-host" ]]` shows a value that a script has
+  set. See [variables](#what-a-tracks-scripts-can-use).
+- A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
+  `[!CAUTION]` is a coloured note.
+
+## The tabs
+
+| `type` | Shows | Its settings |
+|---|---|---|
+| `terminal` | a shell | `hostname` |
+| `code` | an editor for one folder | `hostname`, `path` (`/...` or `~/...`) |
+| `service` | a website of the lab | `hostname`, `port`, `path` |
+| `website` | any website | `url`, `new_window` |
+| `browser` | a website from `virtualbrowsers` in the track's `config.yml` | `hostname` (its name there), `new_window` |
+
+Every tab has a `title`. Without a `hostname` it is about the lab host.
+A chapter without tabs gets those of the lab's configuration.
+
+**A website or browser tab:** an address of Instruqt's,
+`https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
+`sites` of the [configuration](configuration.md), and the tab says so when it is not there. `${_SANDBOX_DNS}`, with a default
+or without, counts as `${_SANDBOX_ID}.instruqt.io`. Any other address stays as
+it is. The page shows all of them in a frame, a `browser` tab too, so the
+student's own browser must reach them. The front door lets the player frame the
+lab's own sites, whatever they say. For another site that refuses frames the
+track has `new_window: true`.
+
+## The scripts
+
+Scripts are next to the text, called `<kind>-<machine>`. The lab host is `kvm-host`,
+unless the configuration says otherwise. They run as root.
+
+| Kind | When it runs | When it fails |
+|---|---|---|
+| `setup` | when the student gets to the chapter | the student can try again |
+| `check` | at **Check my work** | the student sees its output |
+| `solve` | when the student skips the chapter, and in `test` | the skip stops there |
+| `cleanup` | after the chapter | the student moves on |
+
+A check may take 120 seconds unless the configuration says otherwise, the others
+30 minutes. A script fails when it ends with another code than 0, or uses
+`fail-message`:
+
+```bash
+#!/bin/bash
+grep -qi '<h1>.*spring fair.*</h1>' ~/website/index.html || fail-message "The heading does not mention the spring fair."
+```
+
+- **Say what is missing**, in the student's words. It is all they see of the check.
+- **A setup can run twice:** after a failure the student tries again. Do not undo work
+  that is already there.
+- **Without a check** the button says **Next chapter**.
+- **Without a solve** skipping the chapter leaves its work undone.
+
+## What a track's scripts can use
+
+- **`agent variable set KEY VALUE`** and **`agent variable get KEY`**, as on
+  Instruqt. The guide shows a value with
+  `[[ Instruqt-Var key="KEY" hostname="MACHINE" ]]`, or "KEY not set". Without a
+  `hostname` it means the lab host. A variable belongs to the machine that set it,
+  and no other sees it. Only values from `suse-rodeo-player set` are for all machines.
+- **Its environment**: `_SANDBOX_ID`, and what `env_file` and `environment` in the
+  configuration have for its machine. The file is read with bash before every
+  script, so it may change while the lab runs. It may leave out `export`, but it has
+  to be there: without it the script fails and says so. These are not variables of
+  `agent`: `agent variable get` does not find them and the guide does not show them.
+- **`fail-message TEXT`** shows the student the text and ends the script, which has
+  failed. In a subshell, or a script that is not bash, it only ends that part or
+  nothing. The script has failed all the same.
+
+They work in a script and in what it runs, not in the student's terminal.
+
+**The track's own scripts**, `track_scripts/setup-<machine>` and
+`cleanup-<machine>`, build the lab as a whole. The setup runs once, before the
+first chapter's, and nobody gets in until it passes. They only run with
+`"track_scripts": true`: an installer that builds the lab itself would do the work
+twice.
+
+## Labs with several machines
+
+The player runs in one place, the lab host, and reaches the lab's other machines
+with SSH. A track names a machine in two ways:
+
+- **A tab's `hostname`:** a terminal or editor tab opens there, with the student's
+  key. A service tab shows that machine's port.
+- **A script's name:** `check-vega` runs on `vega`, as root, in root's home. As on
+  Instruqt, the scripts of a kind run one after another, by the machine's name in
+  alphabetical order. The first that fails is the last to run, except in a cleanup.
+  Each may take the full time. A chapter passes when all its checks do.
+
+A machine needs `sshd`, `bash`, coreutils and util-linux. Its key must already be
+in place: nothing asks for a password. **A name that the configuration does not have is an
+error at startup**, because a check that never runs would count as passed. So a
+chapter's folder may not hold a stray `check-vega.sh` or `setup-kvm-host.bak`.
+
+When the connection breaks or a script takes too long, the script on the machine
+is killed. What it started with `setsid` stays, as on the lab host.
+
+## Try it
+
+On a lab host, this runs every chapter's setup, check, solve, check and cleanup, and
+shows how each ended. It leaves the lab solved, and the student's progress as it was.
+
+```bash
+sudo suse-rodeo-player test --expect expect.yml
+```
+
+A check that passes before the work is done tests nothing. `expect.yml` says what the
+first check of a chapter must do: `pass`, `fail` or `any`. Without the file it may do
+either. `--keep-going` does not stop at the first chapter that fails.
+
+```yaml
+first_check:
+  01-your-own-page: fail
+  02-a-new-release: fail
+```

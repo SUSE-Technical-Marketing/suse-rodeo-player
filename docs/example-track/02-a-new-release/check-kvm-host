@@ -1,0 +1,3 @@
+#!/bin/bash
+[ -e ~/website/release.txt ] || fail-message "There is no file release.txt in ~/website yet."
+[ "$(cat ~/website/release.txt)" = "$(agent variable get RELEASE)" ] || fail-message "release.txt has another name in it."

@@ -46,6 +46,13 @@ depends = ["build"]
 dir = "web"
 run = "bunx playwright test"
 
+[tasks.screenshots]
+description = "Take the pictures in docs/images again, after a change to the page"
+depends = ["build"]
+dir = "web"
+env = { SCREENSHOTS = "1" }
+run = "bunx playwright test docs.spec.ts"
+
 [tasks.audit]
 description = "Look for known vulnerabilities in the Go code this program uses"
 run = "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./..."
