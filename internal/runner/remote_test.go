@@ -125,14 +125,24 @@ func TestAllChecksMustPass(t *testing.T) {
 	l.passes(l.Check())
 }
 
-func TestFailMessageOnTheLabHost(t *testing.T) {
-	l := newCluster(t, map[string]string{"check-kvm-host": `[ -e "$HOME/ok" ] || fail-message "not yet"; echo end`})
-	if s := l.run(track.Check)[0]; s.Exit != 1 || s.Output != "FAIL: not yet\nend\n" {
-		t.Errorf("%+v", s)
-	}
-	write(t, l.dir+"/home/ok", "")
-	if s := l.run(track.Check)[0]; !s.OK() {
-		t.Errorf("%+v", s)
+func TestFailMessageEndsTheScript(t *testing.T) {
+	for script, want := range map[string]string{
+		`[ -e ok ] || fail-message "not  yet"; echo end`:                            "FAIL: not  yet\n",
+		"#!/bin/bash\nif true; then fail-message one; fi\nfail-message two; exit 0": "FAIL: one\n",
+		// These end only a part of the script, and it has failed all the same.
+		`(fail-message one); echo end`:                                     "FAIL: one\nend\n",
+		"#!/usr/bin/env python3\nimport os; os.system('fail-message one')": "FAIL: one\n",
+	} {
+		l := newCluster(t, map[string]string{"check-kvm-host": "cd; " + script, "check-vega": script})
+		if strings.HasPrefix(script, "#!") {
+			write(t, l.dir+"/track/01-one/check-kvm-host", script)
+		}
+		for _, s := range l.chapter(0).Scripts[track.Check] {
+			res, err := l.script(s, l.dir, time.Minute)
+			if err != nil || res.code != 1 || res.output != want {
+				t.Errorf("%s on %s: %+v %v", script, s.Machine, res, err)
+			}
+		}
 	}
 }
 
