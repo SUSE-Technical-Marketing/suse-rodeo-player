@@ -55,7 +55,8 @@ with SSH. A track names a machine in two ways:
 - **A tab with a website:** `type: website` has a `url`, and `type: browser` names one
   of the `virtualbrowsers` in the track's `config.yml`. An address of Instruqt's,
   `https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
-  `sites`, and the tab says so when it is not there. Any other address stays as
+  `sites`, and the tab says so when it is not there. `${_SANDBOX_DNS}`, with a default
+  or without, counts as `${_SANDBOX_ID}.instruqt.io`. Any other address stays as
   it is. The page shows all of them in a frame, a `browser` tab too, so the
   student's own browser must reach them. The front door lets the player frame the
   lab's own sites, whatever they say. For another site that refuses frames the

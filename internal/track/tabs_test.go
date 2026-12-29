@@ -26,19 +26,23 @@ func TestSites(t *testing.T) {
 	write(t, dir+"/config.yml", "version: '3'\nvirtualbrowsers:\n- name: rancher\n  url: https://rancher.manager.${_SANDBOX_ID}.instruqt.io\nvirtualmachines:\n- name: manager\n")
 	for tab, want := range map[string]string{
 		`{type: browser, hostname: rancher}`: "rancher.manager 443 ||manager false",
-		`{type: website, hostname: aria, url: "https://aria.vega.$_SANDBOX_ID.instruqt.io/a?b=1"}`: "aria.vega 443 /a?b=1||vega false",
-		`{type: website, url: "https://vega.k7q2mx.instruqt.io:8443"}`:                             "vega 8443 ||vega false",
-		`{type: website, url: "http://vega.k7q2mx.instruqt.io"}`:                                   "vega 80 ||vega false",
-		`{type: website, url: "https://apps.rancher.io/", new_window: true}`:                       " 0 |https://apps.rancher.io/| true",
-		`{type: website, url: "https://docs.rke2.io"}`:                                             " 0 |https://docs.rke2.io| false",
-		`{type: website, url: "http://example.com/"}`:                                              " 0 |http://example.com/| true",
-		`{type: service, hostname: vega, port: 80, new_window: true}`:                              "vega 80 ||vega true",
+		`{type: website, hostname: aria, url: "https://aria.vega.$_SANDBOX_ID.instruqt.io/a?b=1"}`:     "aria.vega 443 /a?b=1||vega false",
+		`{type: website, url: "https://vega.k7q2mx.instruqt.io:8443"}`:                                 "vega 8443 ||vega false",
+		`{type: website, url: "http://vega.k7q2mx.instruqt.io"}`:                                       "vega 80 ||vega false",
+		`{type: website, url: "https://uplink.vega.${_SANDBOX_DNS}/a"}`:                                "uplink.vega 443 /a||vega false",
+		`{type: website, url: "https://vega.$_SANDBOX_DNS:8443"}`:                                      "vega 8443 ||vega false",
+		`{type: website, url: "https://uplink.vega.${_SANDBOX_DNS:-${_SANDBOX_ID}.instruqt.io}:81/a"}`: "uplink.vega 81 /a||vega false",
+		`{type: website, url: "https://uplink.vega.${_SANDBOX_DNS-lab.example}"}`:                      "uplink.vega 443 ||vega false",
+		`{type: website, url: "https://apps.rancher.io/", new_window: true}`:                           " 0 |https://apps.rancher.io/| true",
+		`{type: website, url: "https://docs.rke2.io"}`:                                                 " 0 |https://docs.rke2.io| false",
+		`{type: website, url: "http://example.com/"}`:                                                  " 0 |http://example.com/| true",
+		`{type: service, hostname: vega, port: 80, new_window: true}`:                                  "vega 80 ||vega true",
 	} {
 		if got, err := load("- " + tab); err != nil || got != want {
 			t.Errorf("%s:\n got %s %v\nwant %s", tab, got, err, want)
 		}
 	}
-	for _, bad := range []string{`{type: website}`, `{type: website, url: "javascript:alert(1)"}`, `{type: website, url: "/x"}`, `{type: browser, hostname: other}`} {
+	for _, bad := range []string{`{type: website}`, `{type: website, url: "javascript:alert(1)"}`, `{type: website, url: "/x"}`, `{type: website, url: "https://a.${_SANDBOX_DNSX}"}`, `{type: website, url: "https://a.${OTHER}/"}`, `{type: browser, hostname: other}`} {
 		if got, err := load("- " + bad); err == nil || !strings.Contains(err.Error(), "01-a") {
 			t.Errorf("%s gives %s %v", bad, got, err)
 		}
