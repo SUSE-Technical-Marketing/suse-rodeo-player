@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  schedule: # vulnerabilities turn up without a change here
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
@@ -17,11 +19,13 @@ jobs:
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
       - name: Lint, types and unit tests
         run: mise run check
+      - name: Known vulnerabilities
+        run: mise run audit
       - name: Install Chromium
         run: cd web && bunx playwright install --with-deps chromium
       - name: The page in a browser
         run: mise run e2e
-      - name: A whole lab host (Caddy, sign-in, terminal, SSH)
+      - name: A whole lab host (front door, sign-in, terminal, SSH)
         # Ubuntu keeps ordinary users out of namespaces; the tests build theirs without root.
         run: |
           sudo apt-get install -y openssh-server uidmap iproute2

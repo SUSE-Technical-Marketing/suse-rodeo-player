@@ -88,7 +88,8 @@ Hello [[ Instruqt-Var key="PW" hostname="kvm-host" ]]
 
 func withLogin(dir string, c *config.Config) {
 	c.AuthFile = dir + "/auth.json"
-	c.Hosts = map[string]string{"player": playerName, "hv": hvName, "rancher": raName}
+	c.PublicName = playerName
+	c.Sites = map[string]config.Site{"hv:443": {Host: hvName}, "rancher:443": {Host: raName}}
 	if err := os.WriteFile(c.AuthFile, fmt.Appendf(nil, `{"secret": "%064x", "token": "%s"}`, 7, token), 0o600); err != nil {
 		panic(err)
 	}

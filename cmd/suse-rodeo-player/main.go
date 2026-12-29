@@ -18,6 +18,7 @@ import (
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/account"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/files"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/front"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/runner"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/server"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/terminal"
@@ -28,6 +29,7 @@ import (
 
 const usage = `usage: suse-rodeo-player COMMAND [OPTIONS]
 
+  front     HTTPS for the lab's names, the login, and the lab's own websites
   serve     the lab's page and its API, on loopback
   student   the terminal and the files of the editor tabs, on loopback, as the student
   set       give the guide variables: a JSON object on standard input
@@ -49,6 +51,8 @@ func main() {
 	args := os.Args[2:]
 	var err error
 	switch command := os.Args[1]; command {
+	case "front":
+		err = openFront(args)
 	case "serve":
 		err = serve(args)
 	case "student":
@@ -105,6 +109,22 @@ func listenAndServe(l net.Listener, h http.Handler) error {
 	fmt.Printf("listening on http://%s\n", l.Addr())
 	s := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	return s.Serve(l)
+}
+
+// openFront is the only part on the network, so it has no rights but to open its port.
+func openFront(args []string) error {
+	cfg, err := options("front", args, nil)
+	if err != nil {
+		return err
+	}
+	if err := account.Become(""); err != nil {
+		return err
+	}
+	if err := front.Start(cfg); err != nil {
+		return err
+	}
+	fmt.Printf("the lab is at https://%s, listening on %s\n", cfg.PublicName, cfg.Front.Listen)
+	select {}
 }
 
 func serve(args []string) error {

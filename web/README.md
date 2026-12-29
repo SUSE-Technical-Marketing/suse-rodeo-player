@@ -16,7 +16,7 @@ src/composables/ behaviour shared by components
 src/components/  header, guide, lab, editor, terminal, screens (lobby, cover, complete) and ui
 src/styles/      design tokens and shared classes; the rest is in each component
 e2e/             browser tests against the real server
-integration/     browser tests against a whole lab host: Caddy, login, terminal, SSH
+integration/     browser tests against a whole lab host: front door, login, terminal, SSH
 ```
 
 | Store | Holds |
@@ -50,13 +50,12 @@ Rules that keep it simple:
 `regressions.spec.ts` holds bugs that an earlier page had. The browser tests run
 the program in `bin/`, or the one that `PLAYER` names.
 
-The integration tests cover what the browser tests stand in for: Caddy with the
-sign-in, set up as in `integration/host`, the terminal and the files as the
+The integration tests cover what the browser tests stand in for: the front door
+with the sign-in, set up as in `integration/host`, the terminal and the files as the
 student, and a second machine over SSH. The products are stand-ins. `integration/run.sh`
 starts it all in Linux namespaces, so it needs no root and changes nothing on
 your computer. It needs `unshare`, `ip`, `setpriv`, `sshd`, `ssh`, `curl`,
 `openssl` and entries for you in `/etc/subuid` and `/etc/subgid` (package
-`shadow` or `uidmap`); the first run downloads Caddy and checks it. For
-one file: `mise exec -- web/integration/run.sh editor.spec.ts`.
+`shadow` or `uidmap`). For one file: `mise exec -- web/integration/run.sh editor.spec.ts`.
 Logs and traces are in `test-results/integration`. They do not cover the
 installer itself or its systemd units.

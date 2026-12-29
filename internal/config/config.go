@@ -44,20 +44,25 @@ type Config struct {
 	// Machines are the lab's other machines, by the name the track has for them.
 	Machines map[string]Machine `json:"machines"`
 
-	// TabURLs maps a tab's port, or <machine>:<port>, to the address the browser
-	// opens for it: the public name, never the lab address. A site of a machine
-	// that Instruqt gives a name of its own is <site>.<machine>:<port>.
+	// PublicName is the player's name on the network.
+	PublicName string `json:"public_name"`
+	Front      Front  `json:"front"`
+	// Sites are the lab's websites behind the front door, by a tab's port, or
+	// <machine>:<port>. A site of a machine that Instruqt gives a name of its own
+	// is <site>.<machine>:<port>.
+	Sites map[string]Site `json:"sites"`
+	// TabURLs has, by the same names, addresses that students reach without the
+	// front door.
 	TabURLs     map[string]string `json:"tab_urls"`
 	TerminalURL string            `json:"terminal_url"` // "" = no terminal
 	FilesURL    string            `json:"files_url"`    // "" = no editor tabs
 
 	// AuthFile holds the lab's secret and link token. "" = no login.
 	AuthFile string `json:"auth_file"`
-	// Hosts are the public names: "player", and one per product.
-	Hosts map[string]string `json:"hosts"`
 	// Probes maps a tab's port, "terminal" or "editor" to an address on the lab
 	// network that answers while that part is up. Those of another machine have
-	// its name before them: <machine>:terminal.
+	// its name before them: <machine>:terminal. A site needs none: that is its
+	// upstream, unless this has "" for it.
 	Probes map[string]string `json:"probes"`
 
 	// Track is false for a lab without chapters: its tabs and a guide link.
@@ -98,6 +103,7 @@ func defaults() Config {
 		CheckTimeout: DefaultCheckTimeout,
 		TerminalURL:  "/terminal",
 		FilesURL:     "/files",
+		Front:        Front{Listen: ":443", DataDir: "/var/lib/rodeo-player-front", StudentPort: 7682},
 		Track:        true,
 	}
 }
@@ -135,8 +141,9 @@ func (c *Config) Validate() error {
 		return errors.New("state_dir is missing")
 	case c.CheckTimeout < MinCheckTimeout || c.CheckTimeout > MaxCheckTimeout:
 		return fmt.Errorf("check_timeout must be whole seconds from %d to %d, not %d", MinCheckTimeout, MaxCheckTimeout, c.CheckTimeout)
-	case c.AuthFile != "" && c.Hosts["player"] == "":
-		return errors.New("auth_file needs hosts.player")
+	}
+	if err := c.validateSites(); err != nil {
+		return err
 	}
 	for name, m := range c.Machines {
 		if err := m.validate(name, c.Host); err != nil {
@@ -220,6 +227,9 @@ func (c *Config) unknown(hostname string) error {
 func (c *Config) TabURL(hostname, port string) string {
 	if _, other := c.Machines[hostname]; other || strings.Contains(hostname, ".") {
 		port = hostname + ":" + port
+	}
+	if s, ok := c.Sites[port]; ok {
+		return "https://" + s.Host + "/"
 	}
 	return c.TabURLs[port]
 }

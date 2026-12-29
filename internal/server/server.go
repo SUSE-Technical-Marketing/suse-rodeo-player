@@ -69,7 +69,7 @@ func newServer(cfg *config.Config, page fs.FS) (*server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("this program was built without the page (run `mise run build`): %w", err)
 	}
-	a, err := newAccess(cfg.AuthFile, cfg.Hosts)
+	a, err := newAccess(cfg)
 	if err != nil {
 		return nil, err
 	}

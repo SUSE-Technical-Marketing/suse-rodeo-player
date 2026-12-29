@@ -15,7 +15,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     actionTimeout: 10_000,
     viewport: { width: 1440, height: 900 },
-    ignoreHTTPSErrors: true, // Caddy's own certificate authority
+    ignoreHTTPSErrors: true, // the front door's own certificate authority
     trace: "retain-on-failure",
   },
 });

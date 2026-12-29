@@ -5,14 +5,26 @@
   "listen": "127.0.0.1",
   "port": 8680,
   "sandbox_id": "",
-  "tab_urls": {
-    "8443": "https://hv.127-0-0-1.sslip.io/",
-    "30002": "https://rancher.127-0-0-1.sslip.io/"
+  "public_name": "127-0-0-1.sslip.io",
+  "front": {
+    "data_dir": "/run/front"
+  },
+  "sites": {
+    "8443": {
+      "host": "hv.127-0-0-1.sslip.io",
+      "upstream": "https://192.168.122.10"
+    },
+    "rancher.kvm-host:443": {
+      "host": "rancher.127-0-0-1.sslip.io",
+      "upstream": "https://192.168.122.9:30002"
+    },
+    "30002": {
+      "host": "rancher.127-0-0-1.sslip.io",
+      "upstream": "https://192.168.122.9:30002"
+    }
   },
   "check_timeout": 120,
   "probes": {
-    "8443": "https://192.168.122.10:443/",
-    "30002": "https://192.168.122.9:30002/",
     "vega:terminal": "tcp://192.168.122.9:22",
     "vega:editor": "tcp://192.168.122.9:22",
     "terminal": "http://127.0.0.1:7682/healthz",
@@ -40,17 +52,14 @@
   "credentials_file": "@OUT@/credentials.json",
   "auth_file": "@OUT@/auth.json",
   "kubeconfig": "",
-  "hosts": {
-    "player": "127-0-0-1.sslip.io",
-    "hv": "hv.127-0-0-1.sslip.io",
-    "rancher": "rancher.127-0-0-1.sslip.io"
-  },
   "home": "/srv/student",
   "machines": {
     "vega": {
       "student": "root@192.168.122.9",
       "scripts": "root@192.168.122.9",
-      "environment": { "RANCHER_HOSTNAME": "polaris" }
+      "environment": {
+        "RANCHER_HOSTNAME": "polaris"
+      }
     }
   }
 }

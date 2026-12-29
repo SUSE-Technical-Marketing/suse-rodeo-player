@@ -1,4 +1,4 @@
-import { enterLab, expect, HOME, labLink, openStep, openTab, PLAYER, read, REMOTE, Terminal, test } from "./lab";
+import { enterLab, expect, HARVESTER, HOME, labLink, openStep, openTab, PLAYER, read, REMOTE, Terminal, test } from "./lab";
 
 test("every part of the lab reports healthy", async ({ page }) => {
   await page.goto(labLink());
@@ -7,7 +7,7 @@ test("every part of the lab reports healthy", async ({ page }) => {
       const { items } = (await (await page.request.get(`${PLAYER}/api/health`)).json()) as { items: { name: string; ok: boolean | null }[] };
       return Object.fromEntries(items.map((i) => [i.name, i.ok]));
     })
-    .toMatchObject({ Terminal: true, Product: true, Editor: true, Vega: true, Remote: true, Missing: null }); // null: the lab has no such page
+    .toMatchObject({ Terminal: true, Product: true, Editor: true, Vega: true, Remote: true, Rancher: true, Missing: null }); // null: the lab has no such page
 });
 
 test("a product opens signed in inside its tab, with its API and websocket", async ({ page }) => {
@@ -18,6 +18,19 @@ test("a product opens signed in inside its tab, with its API and websocket", asy
   await expect(product.locator("#host")).toHaveText("hv.127-0-0-1.sslip.io");
   await expect(product.locator("#api")).toHaveText("200");
   await expect(product.locator("#ws")).toHaveText("echo ping");
+});
+
+test("a product that only lets another site frame it opens in its tab too, and in no other site", async ({ page, context }) => {
+  await enterLab(page);
+  await openTab(page, "Rancher");
+  // The page in the stand-in's config.yml is /dashboard.
+  await expect(page.frameLocator("iframe[title=Rancher]").getByRole("heading", { name: "Rancher" })).toBeVisible();
+
+  const refused: string[] = [];
+  const other = await context.newPage();
+  other.on("requestfailed", (r) => refused.push(`${r.url()} ${r.failure()?.errorText}`));
+  await other.goto(`${HARVESTER}/frames-rancher`);
+  await expect.poll(() => refused).toContain("https://rancher.127-0-0-1.sslip.io/ net::ERR_BLOCKED_BY_RESPONSE");
 });
 
 test("work done in the terminals of both machines passes the check, and progress survives a restart", async ({ page, player }) => {

@@ -83,7 +83,7 @@ test("a paste right after reloading the terminal goes to the new one", async ({ 
   await expect(screen(page)).not.toContainText("the old 42");
 });
 
-test("a stopped player behind Caddy is a lost connection, not a healthy lab", async ({ page, lab }) => {
+test("a stopped player behind the front door is a lost connection, not a healthy lab", async ({ page, lab }) => {
   await enterLab(page, lab);
   let down = true;
   await page.route("**/api/**", (r) => (down ? r.fulfill({ status: 502 }) : r.fallback()));

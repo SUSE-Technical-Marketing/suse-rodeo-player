@@ -19,7 +19,8 @@ done
   go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/suse-rodeo-player | sort -u |
     while read -r module version dir; do
       printf '\n\n# %s %s\n\n' "$module" "$version"
-      cat "$dir"/LICENSE*
+      find "$dir" -maxdepth 1 -type f \( -iname 'LICEN[SC]E*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) | sort |
+        xargs -r -d '\n' cat | grep . || { echo "no licence in $dir" >&2; exit 1; }
     done
 } > dist/THIRD-PARTY-LICENSES.txt
 

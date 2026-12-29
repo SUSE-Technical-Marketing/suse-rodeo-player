@@ -16,20 +16,29 @@ func TestParse(t *testing.T) {
 	for body, want := range map[string]string{
 		`{"state_dir": "s"}`: "track_dir",
 		`{"track_dir": "t"}`: "state_dir",
-		`{"track_dir": "t", "state_dir": "s", "listen_public": true}`:                                                                      "listen_public",
-		`{"track_dir": "t", "state_dir": "s", "check_timeout": 9}`:                                                                         "check_timeout",
-		`{"track_dir": "t", "state_dir": "s", "check_timeout": 3601}`:                                                                      "check_timeout",
-		`{"track_dir": "t", "state_dir": "s", "check_timeout": 60.5}`:                                                                      "check_timeout",
-		`{"track_dir": "t", "state_dir": "s", "check_timeout": "120"}`:                                                                     "check_timeout",
-		`{"track_dir": "t", "state_dir": "s", "auth_file": "auth.json"}`:                                                                   "hosts.player",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"kvm-host": {}}}`:                                                               "lab host itself",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"a.b": {}}}`:                                                                    "letters",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"student": "-oProxyCommand=x"}}}`:                                         "student",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"scripts": "root@"}}}`:                                                    "scripts",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"environment": {"A B": "x"}}}}`:                                           "environment",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"root": "x"}}}`:                                                           "root",
-		`{"track_dir": "t", "state_dir": "s", "lab_tabs": [{"title": "T", "type": "terminal", "hostname": "vega"}]}`:                       "only kvm-host",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"vega": {"scripts": "x"}}, "lab_tabs": [{"type": "code", "hostname": "vega"}]}`: "no address for the student",
+		`{"track_dir": "t", "state_dir": "s", "listen_public": true}`:                                                                                                 "listen_public",
+		`{"track_dir": "t", "state_dir": "s", "check_timeout": 9}`:                                                                                                    "check_timeout",
+		`{"track_dir": "t", "state_dir": "s", "check_timeout": 3601}`:                                                                                                 "check_timeout",
+		`{"track_dir": "t", "state_dir": "s", "check_timeout": 60.5}`:                                                                                                 "check_timeout",
+		`{"track_dir": "t", "state_dir": "s", "check_timeout": "120"}`:                                                                                                "check_timeout",
+		`{"track_dir": "t", "state_dir": "s", "auth_file": "auth.json"}`:                                                                                              "public_name",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "A.example"}`:                                                                                            "small letters",
+		`{"track_dir": "t", "state_dir": "s", "front": {"key": "k"}}`:                                                                                                 "go together",
+		`{"track_dir": "t", "state_dir": "s", "sites": {"443": {"host": "b", "upstream": "http://x"}}}`:                                                               "public_name",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"rancher": {"host": "b", "upstream": "http://x"}}}`:                                       "<machine>:<port>",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"443": {"host": "a", "upstream": "http://x"}}}`:                                           "own name",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"443": {"host": "b{x}", "upstream": "http://x"}}}`:                                        "small letters",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"443": {"host": "b", "upstream": "x:80"}}}`:                                               "upstream",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"443": {"host": "b", "upstream": "http://x/path"}}}`:                                      "upstream",
+		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"1": {"host": "b", "upstream": "http://x"}, "2": {"host": "b", "upstream": "http://y"}}}`: "already",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"kvm-host": {}}}`:                                                                                          "lab host itself",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"a.b": {}}}`:                                                                                               "letters",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"student": "-oProxyCommand=x"}}}`:                                                                    "student",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"scripts": "root@"}}}`:                                                                               "scripts",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"environment": {"A B": "x"}}}}`:                                                                      "environment",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"root": "x"}}}`:                                                                                      "root",
+		`{"track_dir": "t", "state_dir": "s", "lab_tabs": [{"title": "T", "type": "terminal", "hostname": "vega"}]}`:                                                  "only kvm-host",
+		`{"track_dir": "t", "state_dir": "s", "machines": {"vega": {"scripts": "x"}}, "lab_tabs": [{"type": "code", "hostname": "vega"}]}`:                            "no address for the student",
 	} {
 		if _, err := parse(strings.NewReader(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s gives %v", body, err)
@@ -52,6 +61,23 @@ func TestMachines(t *testing.T) {
 	for name, ok := range map[string]bool{"kvm-host": true, "polaris": true, "vega": false, "vega.sh": false} {
 		if err := c.CheckScript(name); (err == nil) != ok {
 			t.Error(name, err)
+		}
+	}
+}
+
+func TestSites(t *testing.T) {
+	c, err := parse(strings.NewReader(`{"track_dir": "t", "state_dir": "s", "public_name": "lab.example", "tab_urls": {"80": "https://w/"},
+		"probes": {"vega:443": "", "terminal": "tcp://x:22"}, "machines": {"vega": {}},
+		"sites": {"443": {"host": "a.lab.example", "upstream": "https://10.0.0.1"}, "vega:443": {"host": "v.lab.example", "upstream": "http://[fd00::1]:8080/"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range [][2]string{
+		{c.TabURL("", "443"), "https://a.lab.example/"}, {c.TabURL("vega", "443"), "https://v.lab.example/"}, {c.TabURL("", "80"), "https://w/"},
+		{c.Probe("443"), "https://10.0.0.1"}, {c.Probe("vega:443"), ""}, {c.Probe("terminal"), "tcp://x:22"}, {c.Probe("80"), ""},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("got %q, want %q", got[0], got[1])
 		}
 	}
 }

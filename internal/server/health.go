@@ -59,7 +59,7 @@ func (h *health) look() *healthView {
 	var probes sync.WaitGroup
 	for i, t := range tabs {
 		v.Items[i].Name = t.Title
-		if url := p.cfg.Probes[p.probeKey(t)]; url != "" {
+		if url := p.cfg.Probe(p.probeKey(t)); url != "" {
 			probes.Go(func() {
 				ok := h.probe(url)
 				v.Items[i].OK = &ok

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the integration tests against the services a lab host has: Caddy, the player
-# and the student's terminal and files, set up as in host/, with stand-ins for the
+# Runs the integration tests against the services a lab host has: the front door, the
+# player and the student's terminal and files, set up as in host/, with stand-ins for the
 # products and for a second machine reached over SSH.
 #
 # Everything happens in namespaces of its own (users, network, mounts, processes):
@@ -15,30 +15,14 @@ umask 022 # sshd refuses folders that a group may write to
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 WEB=$(cd .. && pwd)
-CACHE=$WEB/node_modules/.cache/integration
-BIN=$CACHE RESULTS=$WEB/test-results/integration
+RESULTS=$WEB/test-results/integration
 LABS=3
 export PLAYER=$WEB/../bin/suse-rodeo-player
 
-# The same release rodeo-cli installs.
-CADDY=https://github.com/caddyserver/caddy/releases/download/v2.11.4/caddy_2.11.4_linux_amd64.tar.gz
-CADDY_SHA512=8220d1f013b6f27510247b2360c9e0ca9f018feebd82515f07635318b34ff9777ccc8fd0b6e6f2486ce3a33fe389fbb7db12d05baa474f4587509fb4f5ebf1c9
-
-prepare() { # the part that needs the internet
-  mkdir -p "$BIN"
-  local file=$BIN/caddy.download
-  if ! echo "$CADDY_SHA512  $file" | sha512sum --check --status 2>/dev/null; then
-    echo "Downloading $CADDY"
-    curl -fsSL --retry 3 -o "$file" "$CADDY"
-    echo "$CADDY_SHA512  $file" | sha512sum --check --quiet
-  fi
-  tar -xzf "$file" -C "$BIN" caddy
-}
-
-accounts() { # root, and the student the installer would create
+accounts() { # root, and the two the installer would create
   printf '%s\n' 'root:*:0:0:root:/root:/bin/bash' 'student:x:1000:1000::/srv/student:/bin/bash' \
-    'sshd:x:498:498::/:/sbin/nologin' > "$OUT/passwd"
-  printf '%s\n' 'root:x:0:' 'student:x:1000:' 'sshd:x:498:' > "$OUT/group"
+    'front:x:499:499::/:/sbin/nologin' 'sshd:x:498:498::/:/sbin/nologin' > "$OUT/passwd"
+  printf '%s\n' 'root:x:0:' 'student:x:1000:' 'front:x:499:' 'sshd:x:498:' > "$OUT/group"
   printf '%s\n' 'root:*:20000::::::' > "$OUT/shadow"
   printf '%s: files\n' passwd group shadow hosts > "$OUT/nsswitch.conf"
   echo "127.0.0.1 localhost 127-0-0-1.sslip.io hv.127-0-0-1.sslip.io rancher.127-0-0-1.sslip.io" > "$OUT/hosts"
@@ -90,7 +74,7 @@ configure() { # what the installer writes, and more in chapter 1 for the other m
   printf '{"secret": "%s", "token": "%s"}' "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > "$OUT/auth.json"
   cp -r ../e2e/track "$OUT/track"
   local chapter=$OUT/track/01-arrive
-  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
+  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Rancher\n  type: browser\n  hostname: rancher\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
     "$chapter/assignment.md"
   # The two setups run together: vega's waits for the other. Here they share a disk.
   echo 'echo "from the host" > /srv/remote/from-host' >> "$chapter/setup-kvm-host"
@@ -110,15 +94,22 @@ services() { # what the installer's systemd units run; the tests start the playe
   # As on SLES, Leap and Tumbleweed, where bash has this off.
   echo 'set enable-bracketed-paste off' > "$OUT/inputrc"
   if [ -f /etc/inputrc ]; then mount --bind "$OUT/inputrc" /etc/inputrc; fi
+  # Within reach of an account that has no way into this checkout.
+  install -m 755 "$PLAYER" /run/player
+  install -m 644 "$OUT/config.json" /run/front.json
   env -i PATH=/usr/bin:/bin "$PLAYER" student --user student > "$OUT/student.log" 2>&1 &
 
-  XDG_DATA_HOME=$OUT/caddy XDG_CONFIG_HOME=$OUT/caddy \
-    "$BIN/caddy" run --config host/Caddyfile --adapter caddyfile > "$OUT/caddy.log" 2>&1 &
+  # As the installer's systemd unit: an account that can open port 443 and nothing else.
+  mkdir /run/front
+  chown front: /run/front
+  env -i setpriv --reuid front --regid front --clear-groups --no-new-privs \
+    --inh-caps -all,+net_bind_service --ambient-caps +net_bind_service --bounding-set -all,+net_bind_service \
+    /run/player front --config /run/front.json > "$OUT/front.log" 2>&1 &
 
   local url tries
   for url in http://127.0.0.1:7682/healthz \
     https://192.168.122.10/ https://192.168.122.9:30002/ https://127-0-0-1.sslip.io/; do
-    # Any answer will do: Caddy refuses everyone while the player is down.
+    # Any answer will do: the front door refuses everyone while the player is down.
     for ((tries = 0; ; tries++)); do
       curl -ks -o /dev/null --max-time 2 "$url" && break
       [ $tries -lt 100 ] || { echo "No answer from $url"; return 1; }
@@ -136,7 +127,7 @@ logs_on_failure() {
 
 lab() { # lab NAME [Playwright arguments]: one lab in its own namespaces
   export OUT=$RESULTS/$1
-  mkdir -p "$OUT/state" "$OUT/caddy"
+  mkdir -p "$OUT/state"
   RODEO_INTEGRATION=inside unshare --user --map-root-user --map-auto --net \
     --pid --fork --kill-child --mount-proc "./$(basename "$0")" "${@:2}"
 }
@@ -152,7 +143,6 @@ if [ "${RODEO_INTEGRATION:-}" = inside ]; then
   exit
 fi
 
-prepare
 rm -rf "$RESULTS"
 if [ $# -gt 0 ]; then
   lab one "$@"

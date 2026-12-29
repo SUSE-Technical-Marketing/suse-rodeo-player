@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/auth"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 )
 
 var (
@@ -20,18 +21,22 @@ var (
 
 // access is the lab's lock. Package auth explains the sign-in and the hop.
 type access struct {
-	auth     *auth.Auth // nil: no login
-	hosts    map[string]string
+	auth     *auth.Auth        // nil: no login
+	player   string            // the player's public name
+	sites    map[string]string // the sites' public names, by their keys
 	failures *auth.Limiter
 }
 
-func newAccess(authFile string, hosts map[string]string) (*access, error) {
-	a := &access{hosts: hosts, failures: auth.NewLimiter(20, 10*time.Minute, 10_000)}
-	if authFile == "" {
+func newAccess(cfg *config.Config) (*access, error) {
+	a := &access{player: cfg.PublicName, sites: map[string]string{}, failures: auth.NewLimiter(20, 10*time.Minute, 10_000)}
+	for key, site := range cfg.Sites {
+		a.sites[key] = site.Host
+	}
+	if cfg.AuthFile == "" {
 		return a, nil
 	}
 	var err error
-	a.auth, err = auth.Load(authFile)
+	a.auth, err = auth.Load(cfg.AuthFile)
 	return a, err
 }
 
@@ -65,10 +70,10 @@ func (a *access) signedIn(r *http.Request, host string) bool {
 	return err == nil && a.auth.CookieOK(host, c.Value, time.Now())
 }
 
-// product is the key of the product with this public name, or "".
-func (a *access) product(host string) string {
-	for key, name := range a.hosts {
-		if key != "player" && name == host {
+// site is the key of the site with this public name, or "".
+func (a *access) site(host string) string {
+	for key, name := range a.sites {
+		if name == host {
 			return key
 		}
 	}
@@ -111,8 +116,8 @@ func (a *access) handle(w http.ResponseWriter, r *http.Request) bool {
 	if a.auth == nil {
 		return false
 	}
-	host, player, query := publicName(r), a.hosts["player"], r.URL.Query()
-	product := a.product(host)
+	host, player, query := publicName(r), a.player, r.URL.Query()
+	site := a.site(host)
 	switch path := r.URL.Path; {
 	case path == "/enter" && host == player:
 		a.enter(w, r, query.Get("t"))
@@ -120,21 +125,21 @@ func (a *access) handle(w http.ResponseWriter, r *http.Request) bool {
 		switch {
 		case a.signedIn(r, host):
 			send(w, http.StatusOK, "text/plain", []byte("ok"))
-		case product != "":
-			back := url.Values{"to": {product}, "r": {safeReturn(r.Header.Get("X-Forwarded-Uri"))}}
+		case site != "":
+			back := url.Values{"to": {site}, "r": {safeReturn(r.Header.Get("X-Forwarded-Uri"))}}
 			a.redirect(w, "https://"+player+"/auth/hop?"+back.Encode(), "")
 		default:
 			locked(w)
 		}
 	case path == "/auth/hop" && host == player:
-		target := a.hosts[query.Get("to")]
-		if target == "" || target == player || !a.signedIn(r, player) {
+		target := a.sites[query.Get("to")]
+		if target == "" || !a.signedIn(r, player) {
 			locked(w)
 			break
 		}
 		back := url.Values{"ticket": {a.auth.NewTicket(target, time.Now())}, "r": {safeReturn(query.Get("r"))}}
 		a.redirect(w, "https://"+target+"/.rodeo/auth?"+back.Encode(), "")
-	case path == "/.rodeo/auth" && product != "":
+	case path == "/.rodeo/auth" && site != "":
 		if !a.auth.TicketOK(host, query.Get("ticket"), time.Now()) {
 			locked(w)
 			break
@@ -158,7 +163,7 @@ func (a *access) enter(w http.ResponseWriter, r *http.Request, token string) {
 		send(w, http.StatusTooManyRequests, "text/html; charset=utf-8", tooManyPage)
 	case a.auth.TokenOK(token):
 		a.failures.Cleared(from)
-		a.redirect(w, "/", a.hosts["player"])
+		a.redirect(w, "/", a.player)
 	default:
 		a.failures.Failed(from, now)
 		locked(w)

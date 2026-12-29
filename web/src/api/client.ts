@@ -1,7 +1,7 @@
 import type { Action, ChapterView, Credential, Health, LabState } from "./types";
 
 const TIMEOUT_MS = 15_000;
-/** Caddy's answers when the player behind it is down or restarting. */
+/** The front door's answers when the player behind it is down or restarting. */
 const GATEWAY_ERRORS = [502, 503, 504];
 
 /** The player answered, with an error. Any other error means it could not be reached. `status` 401 means the lab login has expired. */

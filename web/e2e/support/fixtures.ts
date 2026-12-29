@@ -15,7 +15,7 @@ interface Options {
   noTrack: boolean;
 }
 
-/** Caddy's part in a real lab: the terminal and the files on the page's own address. */
+/** The front door's part in a real lab: the terminal and the files on the page's own address. */
 export async function serveTabs(page: Page, lab: Lab): Promise<void> {
   await page.route("**/product/", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Product page</h1>" }));
   await page.route("**/files/**", async (r) => {

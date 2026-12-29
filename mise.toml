@@ -46,8 +46,12 @@ depends = ["build"]
 dir = "web"
 run = "bunx playwright test"
 
+[tasks.audit]
+description = "Look for known vulnerabilities in the Go code this program uses"
+run = "go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./..."
+
 [tasks.integration]
-description = "Browser tests of a whole lab host: Caddy, sign-in, SSH (Linux, x86-64)"
+description = "Browser tests of a whole lab host: front door, sign-in, SSH (Linux)"
 depends = ["build"]
 run = "web/integration/run.sh"
 

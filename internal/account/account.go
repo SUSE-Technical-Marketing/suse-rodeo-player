@@ -9,7 +9,7 @@ import (
 	"syscall"
 )
 
-var errRoot = errors.New("the student's terminal and files must not run as root")
+var errRoot = errors.New("this part must not run as root")
 
 // Become gives up root for the account named, for good. With no name it only
 // makes sure that this is not root.

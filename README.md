@@ -8,14 +8,14 @@ with the page inside.
 player on the lab host and writes its configuration. The player started there and
 was rewritten in Go from its Python version.
 
-> **Status:** replaces the Python player, its files service and ttyd. Caddy (HTTPS
-> and the public names) is still a separate program, set up by rodeo-cli.
-> rodeo-cli does not install this player yet.
+> **Status:** replaces the Python player, its files service, ttyd and the separate
+> Caddy. rodeo-cli does not install this player yet.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
+| `front` | the front door: HTTPS for the lab's names, the login, and the lab's own websites. The only part on the network. Refuses to run as root |
 | `serve` | the page and its API, on loopback. Runs as root: a track's scripts need it |
 | `student --user student` | the terminal, and the files behind the editor tabs, on loopback port 7682. Gives up root for the student |
 | `set` | gives the guide variables: a JSON object on standard input, so passwords stay out of the process list |
@@ -23,7 +23,7 @@ was rewritten in Go from its Python version.
 | `test` | runs every chapter's setup, check, solve, check and cleanup. It solves the lab |
 | `version` | prints the version |
 
-`serve`, `set`, `cleanup` and `test` read `--config` (default `/etc/rodeo-player/config.json`).
+`front`, `serve`, `set`, `cleanup` and `test` read `--config` (default `/etc/rodeo-player/config.json`).
 
 ## What a track's scripts can use
 
@@ -52,10 +52,11 @@ with SSH. A track names a machine in two ways:
 - **A tab with a website:** `type: website` has a `url`, and `type: browser` names one
   of the `virtualbrowsers` in the track's `config.yml`. An address of Instruqt's,
   `https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
-  `tab_urls`, and the tab says so when it is not there. Any other address stays as
+  `sites`, and the tab says so when it is not there. Any other address stays as
   it is. The page shows all of them in a frame, a `browser` tab too, so the
-  student's own browser must reach them. For a site that refuses frames the track
-  has `new_window: true`.
+  student's own browser must reach them. The front door lets the player frame the
+  lab's own sites, whatever they say. For another site that refuses frames the
+  track has `new_window: true`.
 - **A script's name:** `check-vega` runs on `vega`, as root, in root's home. All
   scripts of a kind run at the same time, so one may wait for what another does. A
   chapter passes when all its checks do.
@@ -84,10 +85,13 @@ unknown key is an error, so a change here needs a release of both.
 | `home`, `kubeconfig` | `/root`, `/root/.rodeo/harvester-kubeconfig` | `HOME` and `KUBECONFIG` of the lab host's scripts |
 | `sandbox_id` | | the value of `_SANDBOX_ID` in the guide |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
-| `tab_urls` | | a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to the address the browser opens |
-| `terminal_url`, `files_url` | `/terminal`, `/files` | where the front door puts the two parts of `student`; empty for a lab without them |
-| `auth_file`, `hosts` | no login | the login: see below; `hosts` has `player` and one name per product |
-| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on, and `<site>.<machine>:<port>` |
+| `public_name` | | the player's name on the network, such as `lab.example` |
+| `sites` | none | the lab's own websites: a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to `host` (its public name) and `upstream` (`http(s)://address[:port]` on the lab network) |
+| `tab_urls` | none | the same keys, to addresses that students reach without the front door |
+| `auth_file` | no login | the login: see below. `front` needs it |
+| `front` | | `listen` (`:443`), `certificate` and `key` (PEM files for all the names; without them it signs its own), `data_dir` (`/var/lib/rodeo-player-front`), `student_port` (`7682`) |
+| `terminal_url`, `files_url` | `/terminal`, `/files` | the two parts of `student`; empty for a lab without them |
+| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on, and `<site>.<machine>:<port>`. A site needs none: its upstream is probed, unless this has `""` for it |
 | `track` | `true` | `false` for a lab without chapters |
 | `track_scripts` | `false` | `true` runs the track's own setup and cleanup |
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`: the tabs where a chapter names none |
@@ -95,11 +99,27 @@ unknown key is an error, so a change here needs a release of both.
 | `credentials_file` | none | `[{"label", "user", "password"}]` for the products |
 
 `auth_file` is `{"secret": 64 hexadecimal digits, "token": text}`. The student's
-link is `https://<hosts.player>/enter?t=<token>`. The front door must ask
-`/_auth` about every request, with `X-Forwarded-Host`, `X-Forwarded-Uri` and
-`X-Forwarded-For`; [web/integration/host](web/integration/host) has a working
-Caddyfile and `config.json`. It must pass on the `Host` header: the terminal
-refuses pages of any other host. `internal/auth` explains the sign-in.
+link is `https://<public_name>/enter?t=<token>`. `internal/auth` explains the
+sign-in.
+
+## The front door
+
+`front` is [Caddy](https://caddyserver.com) as a library, with settings made from
+`config.json`: there is no Caddyfile.
+
+- **Names:** give every site a name below the player's, such as
+  `rancher.lab.example` for `lab.example`. A site on another domain does not get
+  its cookies while it is in a tab, so nobody can sign in there.
+- **Certificates:** its own authority is `pki/authorities/local/root.crt` in
+  `data_dir`. Certificates it is given have to be for every name, or it does not
+  start. It never asks for one on the internet, and reads new files at a restart.
+- **Rights:** run it as an account of its own, with systemd's
+  `AmbientCapabilities=CAP_NET_BIND_SERVICE` and `StateDirectory=rodeo-player-front`.
+  That account must be able to read `config.json`, and needs no access to `auth_file`.
+
+[web/integration/host/config.json](web/integration/host/config.json) is a working
+example. A security release of Caddy needs a release of the player: `mise run audit`,
+which CI also runs every week, tells.
 
 ## Work on it
 
@@ -118,7 +138,8 @@ mise run dev         # in another terminal: the page with live reload; open its 
 | `mise run build` | build the page and `bin/suse-rodeo-player` |
 | `mise run check` | lint, types and unit tests, of Go and page |
 | `mise run e2e` | browser tests of page and player |
-| `mise run integration` | browser tests of a whole lab host: Caddy, sign-in, SSH |
+| `mise run integration` | browser tests of a whole lab host: front door, sign-in, SSH |
+| `mise run audit` | known vulnerabilities in the Go code this program uses |
 
 `go build` alone gives a program without the page, and `serve` says so.
 
@@ -128,6 +149,7 @@ internal/config/        the configuration file
 internal/track/         reads chapters; variables, buttons and outline of their text
 internal/runner/        runs a track's scripts, here and on other machines, and keeps the student's place
 internal/machine/       the ssh command line
+internal/front/         the front door: Caddy and its settings
 internal/server/        the page's API, lab health and the lock
 internal/auth/          cookies, tickets, and the limit on wrong links
 internal/files/         the editor tabs' files, here and over SSH
