@@ -27,7 +27,7 @@ const credentials = computed(() => sections("credentials"));
 const wrapUp = computed(() => sections("why", "more"));
 const hasStory = computed(() => sections("cover").length > 0 || !!guide.chapter?.teaser);
 
-watch(() => guide.chapter, () => body.value?.scrollTo(0, 0), { flush: "post" });
+watch(() => guide.chapter?.index, () => body.value?.scrollTo(0, 0), { flush: "post" });
 </script>
 
 <template>

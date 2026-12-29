@@ -46,6 +46,8 @@ export const useSession = defineStore("session", () => {
 
   // This tab started the move, so it follows the lab even from an older chapter.
   let ownMove = false;
+  // Scripts ran since the chapter's text was read.
+  let staleText = false;
   let queue: Promise<void> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,8 +77,14 @@ export const useSession = defineStore("session", () => {
     if (next.busy) return;
 
     ownMove = false;
-    if (next.last && next.last.finished !== prev?.last?.finished) finished(next, !!prev);
+    if (next.last && next.last.finished !== prev?.last?.finished) {
+      staleText = !!prev;
+      finished(next, !!prev);
+    }
     await showNextScreen(prev, next);
+    if (!staleText) return;
+    await guide.reread(); // when it fails, again after the next look at the lab
+    staleText = false;
   }
 
   function finished(state: LabState, seenHappening: boolean): void {

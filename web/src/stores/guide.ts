@@ -34,6 +34,15 @@ export const useGuide = defineStore("guide", () => {
     stepOpen.value = true;
   }
 
+  /** The same chapter again, where the student is: scripts can have set variables that its text shows. */
+  async function reread(): Promise<void> {
+    const shown = chapter.value;
+    if (!shown) return;
+    const ticket = wanted;
+    const view = await lab.track(api.chapter(shown.index));
+    if (ticket === wanted && JSON.stringify(view) !== JSON.stringify(shown)) chapter.value = view;
+  }
+
   function isDone(index: number): boolean {
     return !!chapter.value && (passed.value || progress.doneSteps(chapter.value.index).has(index));
   }
@@ -70,6 +79,6 @@ export const useGuide = defineStore("guide", () => {
 
   return {
     chapter, rendered, step, stepOpen, readingCurrent, passed, failure, stepExcerpt,
-    load, isDone, openStep, toggleStep, toggleDone,
+    load, reread, isDone, openStep, toggleStep, toggleDone,
   };
 });
