@@ -10,9 +10,9 @@
 //   - Skip runs, for every chapter before the target, what the student did not:
 //     setup, solve and cleanup. A failing setup or solve stops it there.
 //
-// A chapter can have such a script for several of the lab's machines. They run at
-// the same time, since one may wait for what another does, and all of
-// them must pass.
+// A chapter can have such a script for several of the lab's machines. They run
+// one after another in the order of the machines' names, as on Instruqt, and all
+// of them must pass.
 //
 // Those of the lab host run in their chapter's folder with an environment of their own: PATH
 // with the `agent` and `fail-message` commands first, HOME, KUBECONFIG, where the
@@ -309,8 +309,8 @@ func (r *Runner) chapter(index int) *track.Chapter {
 	return &r.Chapters[index]
 }
 
-// scripts runs a chapter's scripts of one kind, on all machines at once. It
-// returns none when there are none.
+// scripts runs a chapter's scripts of one kind, a machine at a time, up to
+// the first that fails. It returns none when there are none.
 func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
 	c := r.chapter(chapter)
 	if !c.Has(kind) {
@@ -322,26 +322,22 @@ func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
 	if kind == track.Check {
 		timeout = r.checkTimeout
 	}
-	todo := c.Scripts[kind]
-	done, errs := make(Run, len(todo)), make([]error, len(todo))
-	var all sync.WaitGroup
-	for i, s := range todo {
-		all.Go(func() {
-			res, err := r.script(s, c.Path, timeout)
-			if err != nil {
-				errs[i] = fmt.Errorf("%s-%s of %s: %w", kind, s.Machine, c.Dir, err)
-				return
-			}
+	todo := slices.SortedFunc(slices.Values(c.Scripts[kind]), func(a, b track.Script) int { return strings.Compare(a.Machine, b.Machine) })
+	var done Run
+	var errs []error
+	for _, s := range todo {
+		res, err := r.script(s, c.Path, timeout)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s-%s of %s: %w", kind, s.Machine, c.Dir, err))
+		} else {
 			if res.timedOut {
 				res.output += fmt.Sprintf("\n[rodeo player] %s timed out after %gs and was killed\n", kind, timeout.Seconds())
 			}
-			done[i] = &Script{chapter, s.Machine, kind, res.code, res.output, res.timedOut, res.took}
-		})
-	}
-	all.Wait()
-	for _, s := range done {
-		if s != nil {
-			errs = append(errs, r.record(s))
+			ran := &Script{chapter, s.Machine, kind, res.code, res.output, res.timedOut, res.took}
+			done, errs = append(done, ran), append(errs, r.record(ran))
+		}
+		if kind != track.Cleanup && (err != nil || !done.OK()) {
+			break // what comes next may need it; a cleanup does what it can
 		}
 	}
 	return done, errors.Join(errs...)

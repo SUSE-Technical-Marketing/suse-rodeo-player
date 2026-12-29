@@ -71,7 +71,7 @@ test("a player that stops shows as a lost connection, and comes back", async ({ 
   await expect(banner).toBeHidden({ timeout: 15_000 });
 });
 
-test("the setups of both machines run together, each as root on its own", async ({ page }) => {
+test("the setups run in turn, each as root on its own machine", async ({ page }) => {
   await enterLab(page);
   // user | the machine's variable | the end of its address and port | what the other setup did | its own variable
   expect(read(`${REMOTE}/setup`)).toBe("root|polaris|.168.122.9 22|from the host|vega\n");

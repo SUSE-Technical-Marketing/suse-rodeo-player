@@ -91,16 +91,31 @@ exit 7
 	}
 }
 
-func TestMachinesWorkAtTheSameTime(t *testing.T) {
-	const wait = "until [ -e %s ]; do sleep .05; done; echo went on"
-	l := newCluster(t, map[string]string{
-		"setup-kvm-host": "touch ~/one\n" + fmt.Sprintf(wait, "~/../net/polaris/two"),
-		"setup-polaris":  fmt.Sprintf(wait, "../../home/one") + "; touch two",
-		"setup-vega":     fmt.Sprintf(wait, "../polaris/two"),
-	})
-	run := l.run(track.Setup)
-	if !run.OK() || len(run) != 3 || run[0].Output != "went on\n" || run[1].Output != "went on\n" || run[2].Output != "went on\n" {
-		t.Errorf("%+v %+v %+v", run[0], run[1], run[2])
+func TestMachinesTakeTurns(t *testing.T) {
+	const step = "sleep .1; cat %[1]s/turns; echo $_NAME >> %[1]s/turns; [ ! -e %[1]s/fail-$_NAME ]"
+	scripts := map[string]string{}
+	l := newCluster(t, nil)
+	for _, kind := range []string{"setup", "check", "solve", "cleanup"} {
+		// Not in the order that the names are in the configuration or start running in.
+		for _, name := range []string{"vega", "kvm-host", "polaris"} {
+			scripts[kind+"-"+name] = "_NAME=" + name + "; " + fmt.Sprintf(step, l.dir)
+		}
+	}
+	dir := l.dir
+	l = newCluster(t, scripts)
+	for _, kind := range []track.Kind{track.Setup, track.Check, track.Solve, track.Cleanup} {
+		write(t, dir+"/turns", "")
+		run := l.run(kind)
+		if !run.OK() || len(run) != 3 || run[2].Machine != "vega" || run[2].Output != "kvm-host\npolaris\n" {
+			t.Errorf("%s: %+v", kind, run)
+		}
+	}
+	// The rest does not run after one that failed, except to clean up.
+	write(t, dir+"/fail-polaris", "")
+	for kind, want := range map[track.Kind]int{track.Setup: 2, track.Check: 2, track.Solve: 2, track.Cleanup: 3} {
+		if run := l.run(kind); len(run) != want || run.OK() || run.Failed().Machine != "polaris" {
+			t.Errorf("%s: %d ran", kind, len(run))
+		}
 	}
 }
 
@@ -238,7 +253,7 @@ func TestTheTracksEnvironment(t *testing.T) {
 	const show = `echo "$_SANDBOX_ID|$FILE|$BOTH|$SPACES|$HOME|$(type -P agent | grep -c "/bin/agent$")"
 echo "here $HERE"
 agent variable get FILE; echo "code $?" # that is for what a script set
-agent variable get SET; [ "$(basename "$PATH")" = more ] && echo path`
+agent variable get SET; [ "$(basename "$PATH")" = more ] && echo path; true`
 	scripts := map[string]string{"setup-kvm-host": "agent variable set SET own\n" + show, "setup-vega": show, "setup-polaris": show}
 	l := newCluster(t, scripts)
 	// As such files are: some exported and some not, one value in another, and more on the path.
@@ -271,7 +286,7 @@ echo noise; cat; d=/nowhere; set -- lost
 		"kvm-host": "0 noise\nbox|host|it's $config|a  b host|" + home + "|1\nhere \ncode 1\nown\npath\n",
 		"vega":     "0 noise\nbox|vega|vega's|a  b vega|" + l.dir + "/net/vega|1\nhere vega only\ncode 1\npath\n",
 		// It has none of the others', and says so.
-		"polaris": "1 box||||" + l.dir + "/net/polaris|1\nhere \ncode 1\n",
+		"polaris": "0 box||||" + l.dir + "/net/polaris|1\nhere \ncode 1\n",
 	}
 	if got := again(); !maps.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
