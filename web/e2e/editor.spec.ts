@@ -35,6 +35,20 @@ test.describe("in the app", () => {
     await expect.poll(() => readFileSync(path, "utf8")).toBe("# The app\nkind: Deployment\nreplicas: 1\npaused: true");
   });
 
+  test("a tag is in the file as it was typed, without a closing tag of the editor", async ({ page, lab }) => {
+    const names = ["page.html", "image.svg", "app.tsx", "readme.md"];
+    for (const name of names) writeFileSync(join(lab.home, "project", name), "");
+    await page.getByRole("tab", { name: "Editor" }).click();
+    for (const name of names) {
+      await openFile(page, name);
+      await expect(page.locator(".path")).toHaveText(name);
+      await typeAtEnd(page, "<b>typed</b>");
+      await expect(status(page)).toHaveText("Saved");
+      await expect.soft(code(page), name).toHaveText("<b>typed</b>");
+      await expect.poll(() => readFileSync(join(lab.home, "project", name), "utf8")).toContain("typed");
+    }
+  });
+
   test("a check sees what was typed the moment before", async ({ page, lab }) => {
     await openFile(page, "run.sh");
     let saved = false;
