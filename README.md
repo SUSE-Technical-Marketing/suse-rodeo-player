@@ -29,12 +29,11 @@ was rewritten in Go from its Python version.
   `[[ Instruqt-Var key="KEY" hostname="MACHINE" ]]`, or "KEY not set". Without a
   `hostname` it means the lab host. A variable belongs to the machine that set it,
   and no other sees it. Only values from `suse-rodeo-player set` are for all machines.
-  A script also gets a value that is only in its own environment, see below. The
-  guide does not show those.
 - **Its environment**: `_SANDBOX_ID`, and what `env_file` and `environment` in the
   configuration have for its machine. The file is read with bash before every
   script, so it may change while the lab runs. It may leave out `export`, but it has
-  to be there: without it the script fails and says so.
+  to be there: without it the script fails and says so. These are not variables of
+  `agent`: `agent variable get` does not find them and the guide does not show them.
 - **`fail-message TEXT`**: the script has failed, whatever its exit code.
 
 They work in a script and in what it runs, not in the student's terminal.

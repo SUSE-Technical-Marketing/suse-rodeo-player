@@ -226,8 +226,8 @@ func TestEachMachineHasItsVariables(t *testing.T) {
 
 func TestTheTracksEnvironment(t *testing.T) {
 	const show = `echo "$_SANDBOX_ID|$FILE|$BOTH|$SPACES|$HOME|$(type -P agent | grep -c "/bin/agent$")"
-agent variable get FILE
-agent variable get HERE || echo not here
+echo "here $HERE"
+agent variable get FILE; echo "code $?" # that is for what a script set
 agent variable get SET; [ "$(basename "$PATH")" = more ] && echo path`
 	scripts := map[string]string{"setup-kvm-host": "agent variable set SET own\n" + show, "setup-vega": show, "setup-polaris": show}
 	l := newCluster(t, scripts)
@@ -258,10 +258,10 @@ echo noise; cat; d=/nowhere; set -- lost
 		return out
 	}
 	want := map[string]string{
-		"kvm-host": "0 noise\nbox|host|it's $config|a  b host|" + home + "|1\nhost\nnot here\nown\npath\n",
-		"vega":     "0 noise\nbox|vega|vega's|a  b vega|" + l.dir + "/net/vega|1\nvega\nvega only\npath\n",
+		"kvm-host": "0 noise\nbox|host|it's $config|a  b host|" + home + "|1\nhere \ncode 1\nown\npath\n",
+		"vega":     "0 noise\nbox|vega|vega's|a  b vega|" + l.dir + "/net/vega|1\nhere vega only\ncode 1\npath\n",
 		// It has none of the others', and says so.
-		"polaris": "1 box||||" + l.dir + "/net/polaris|1\nnot here\n",
+		"polaris": "1 box||||" + l.dir + "/net/polaris|1\nhere \ncode 1\n",
 	}
 	if got := again(); !maps.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
