@@ -34,6 +34,29 @@ test("a button in the text opens its tab, and a tab without an address says so",
   await expect(page.getByText("This tab is not set up on this lab.")).toBeVisible();
 });
 
+test("a virtual browser shows its page, and a site that needs its own window gets one", async ({ page, lab, context }) => {
+  await context.route("https://docs.example/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>The docs</h1>" }));
+  await page.route("**/rancher/dashboard", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Rancher page</h1>" }));
+  await enterLab(page, lab);
+  lab.touch("solved");
+  await page.getByRole("button", { name: "Check my work" }).first().click();
+  await page.locator("#complete").getByRole("button", { name: "Continue" }).click();
+  await page.locator("#cover .btn.primary").click();
+  await page.getByRole("tab", { name: "Rancher" }).click();
+  await expect(page.frameLocator("iframe[title=Rancher]").getByText("Rancher page")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open in a new browser tab" })).toHaveAttribute("href", "/rancher/dashboard");
+  await page.getByRole("tab", { name: "Elsewhere" }).click();
+  await expect(page.getByText("This tab is not set up on this lab.")).toBeVisible();
+
+  for (const opener of [page.getByRole("tab", { name: "Docs" }), page.getByRole("button", { name: "Read the docs" }), page.getByRole("link", { name: "Open Docs" })]) {
+    const [popup] = await Promise.all([page.waitForEvent("popup"), opener.click()]);
+    await expect(popup.getByText("The docs")).toBeVisible();
+    await popup.close();
+  }
+  await expect(page.getByText("Docs opens in a browser tab of its own.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reload this tab" })).toBeHidden();
+});
+
 test("the credentials open from the header and close with Escape", async ({ page, lab }) => {
   await enterLab(page, lab);
   await page.locator("#credsBtn").click();

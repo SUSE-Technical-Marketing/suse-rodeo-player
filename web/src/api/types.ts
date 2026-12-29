@@ -10,6 +10,8 @@ export interface LabTab {
   type: string;
   /** Empty when this lab has no address for the tab. */
   url: string;
+  /** The page does not work inside this one. */
+  new_window?: boolean;
 }
 
 export interface ChapterSummary {

@@ -45,7 +45,8 @@ type Config struct {
 	Machines map[string]Machine `json:"machines"`
 
 	// TabURLs maps a tab's port, or <machine>:<port>, to the address the browser
-	// opens for it: the public name, never the lab address.
+	// opens for it: the public name, never the lab address. A site of a machine
+	// that Instruqt gives a name of its own is <site>.<machine>:<port>.
 	TabURLs     map[string]string `json:"tab_urls"`
 	TerminalURL string            `json:"terminal_url"` // "" = no terminal
 	FilesURL    string            `json:"files_url"`    // "" = no editor tabs
@@ -215,8 +216,9 @@ func (c *Config) unknown(hostname string) error {
 
 // TabURL is the public address of a port of a machine, "" when it has none. A
 // name that is no machine's counts as the lab host: links in a track have those.
+// Not so a site's name, <site>.<machine>: another page is no answer to that.
 func (c *Config) TabURL(hostname, port string) string {
-	if _, other := c.Machines[hostname]; other {
+	if _, other := c.Machines[hostname]; other || strings.Contains(hostname, ".") {
 		port = hostname + ":" + port
 	}
 	return c.TabURLs[port]

@@ -1,0 +1,4 @@
+version: "3"
+virtualbrowsers:
+- name: rancher
+  url: https://rancher.kvm-host.${_SANDBOX_ID}.instruqt.io/dashboard

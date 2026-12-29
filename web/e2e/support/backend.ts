@@ -49,7 +49,7 @@ function prepare(home: string, { noTrack = false, port = 0 }: Options): string {
     credentials_file: file("credentials.json", JSON.stringify([{ label: "Product", user: "admin", password: "pw-123" }])),
     guide_url: noTrack ? "https://example.com/guide" : "",
     machines: { away: { student: "nobody@machine.invalid" } },
-    tab_urls: { "8443": "/product/" },
+    tab_urls: { "8443": "/product/", "rancher.kvm-host:443": "/rancher/" },
     lab_tabs: [
       { title: "Product", type: "service", port: 8443 },
       { title: "Terminal", type: "terminal" },

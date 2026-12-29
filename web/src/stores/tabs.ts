@@ -6,11 +6,7 @@ import { useEditors } from "./editors";
 import { useGuide } from "./guide";
 import { useLab } from "./lab";
 
-export interface OpenTab {
-  type: string;
-  url: string;
-  title: string;
-}
+export type OpenTab = Pick<LabTab, "type" | "url" | "title" | "new_window">;
 
 export interface TerminalHandle {
   paste(text: string): Promise<boolean>;
@@ -41,11 +37,18 @@ export const useTabs = defineStore("tabs", () => {
   let lastTerminal = "";
   watch(active, (tab) => {
     if (tab?.type === "terminal") lastTerminal = tab.url;
-    if (tab?.url && !opened.some((o) => o.url === tab.url)) opened.push({ url: tab.url, title: tab.title, type: tab.type });
+    if (tab?.url && !opened.some((o) => o.url === tab.url)) opened.push({ url: tab.url, title: tab.title, type: tab.type, new_window: tab.new_window });
   }, { immediate: true });
 
   function show(index: number): void {
     if (tabs.value[index]) activeIndex.value = index;
+  }
+
+  /** What a click does: a page that needs a browser tab of its own gets it at once. */
+  function open(index: number): void {
+    show(index);
+    const tab = tabs.value[index];
+    if (tab?.new_window && tab.url) window.open(tab.url, "_blank", "noopener");
   }
 
   const keep = <T>(all: Map<string, T>) => (url: string, it: T | null): void => {
@@ -76,5 +79,5 @@ export const useTabs = defineStore("tabs", () => {
     return (await terminals.get(tab.url)?.paste(text.replace(/\n+$/, ""))) ?? false;
   }
 
-  return { tabs, active, activeIndex, opened, show, registerFrame: keep(frames), registerTerminal: keep(terminals), reload, pasteToTerminal };
+  return { tabs, active, activeIndex, opened, show, open, registerFrame: keep(frames), registerTerminal: keep(terminals), reload, pasteToTerminal };
 });

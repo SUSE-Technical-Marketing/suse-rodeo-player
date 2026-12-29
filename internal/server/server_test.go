@@ -318,17 +318,20 @@ func TestTabAddresses(t *testing.T) {
 		}
 		c.Machines = map[string]config.Machine{"sles": {Student: "sles@192.168.122.9"}}
 		c.TerminalURL, c.TabURLs["sles:8443"] = "/terminal", "https://sles.lab.example/"
+		c.TabURLs["rancher.sles:8443"] = "https://rancher.lab.example/"
 		c.LabTabs = []config.LabTab{
 			tab("service", "", "/gitea/x?y=1"), tab("service", "", "/"), tab("service", "", "//evil.example/x"), tab("service", "", `/a"onload=x`),
 			tab("code", "sles", "/srv/www"), tab("code", "", ""), tab("service", "sles", ""),
 			tab("terminal", "", ""), tab("terminal", "sles", ""), tab("terminal", "kvm-host", ""), tab("terminal", "sles", ""),
 			{Type: "service", Port: ptr(1)}, {Type: "service"}, {Type: "website"},
+			tab("browser", "rancher.sles", "/dashboard"), tab("website", "other.sles", ""),
 		}
 	})
 	want := []string{
 		"https://hv.lab.example/gitea/x?y=1", "https://hv.lab.example/", "https://hv.lab.example/", "https://hv.lab.example/",
 		"/files?machine=sles%40192.168.122.9&root=%2Fsrv%2Fwww", "/files?machine=&root=%2F", "https://sles.lab.example/",
 		"/terminal", "/terminal?machine=sles%40192.168.122.9", "/terminal?shell=2", "/terminal?machine=sles%40192.168.122.9&shell=2", "", "", "",
+		"https://rancher.lab.example/dashboard", "",
 	}
 	for i, tab := range l.tabs(0) {
 		if tab.URL != want[i] {

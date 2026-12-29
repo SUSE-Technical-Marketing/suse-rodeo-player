@@ -22,14 +22,14 @@ function walk(by: number): void {
     <div id="tabs" ref="bar" role="tablist" aria-label="Lab tabs" @keydown.left.prevent="walk(-1)" @keydown.right.prevent="walk(1)">
       <button
         v-for="(tab, i) in store.tabs" :key="tab.index" type="button" role="tab" class="tab" :class="{ active: i === store.activeIndex }"
-        :aria-selected="i === store.activeIndex" :tabindex="i === store.activeIndex ? 0 : -1" @click="store.show(i)"
+        :aria-selected="i === store.activeIndex" :tabindex="i === store.activeIndex ? 0 : -1" @click="store.open(i)"
       >
         <AppIcon :name="ICON[tab.type] ?? 'service'" />{{ tab.title }}
       </button>
     </div>
     <div v-if="store.active?.url" id="tabTools">
-      <button class="iconbtn bare" type="button" title="Reload this tab" aria-label="Reload this tab" @click="store.reload"><AppIcon name="reload" /></button>
-      <a v-if="store.active.type === 'service'" class="iconbtn bare" :href="store.active.url" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><AppIcon name="popout" /></a>
+      <button v-if="!store.active.new_window" class="iconbtn bare" type="button" title="Reload this tab" aria-label="Reload this tab" @click="store.reload"><AppIcon name="reload" /></button>
+      <a v-if="!(store.active.type in ICON)" class="iconbtn bare" :href="store.active.url" target="_blank" rel="noopener" title="Open in a new browser tab" aria-label="Open in a new browser tab"><AppIcon name="popout" /></a>
     </div>
   </div>
 </template>

@@ -197,7 +197,7 @@ func checkMachines(c *config.Config, ch *track.Chapter) error {
 		}
 	}
 	for _, t := range ch.Tabs {
-		if err := c.CheckTab(t.Type, t.Hostname); err != nil {
+		if err := c.CheckTab(t.Type, t.Machine()); err != nil {
 			return fmt.Errorf("%s: tab %q: %w", ch.Dir, t.Title, err)
 		}
 	}

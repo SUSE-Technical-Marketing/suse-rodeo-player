@@ -49,6 +49,13 @@ with SSH. A track names a machine in two ways:
 
 - **A tab's `hostname`:** a terminal or editor tab opens there, with the student's
   key. A service tab shows that machine's port.
+- **A tab with a website:** `type: website` has a `url`, and `type: browser` names one
+  of the `virtualbrowsers` in the track's `config.yml`. An address of Instruqt's,
+  `https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
+  `tab_urls`, and the tab says so when it is not there. Any other address stays as
+  it is. The page shows all of them in a frame, a `browser` tab too, so the
+  student's own browser must reach them. For a site that refuses frames the track
+  has `new_window: true`.
 - **A script's name:** `check-vega` runs on `vega`, as root, in root's home. All
   scripts of a kind run at the same time, so one may wait for what another does. A
   chapter passes when all its checks do.
@@ -77,10 +84,10 @@ unknown key is an error, so a change here needs a release of both.
 | `home`, `kubeconfig` | `/root`, `/root/.rodeo/harvester-kubeconfig` | `HOME` and `KUBECONFIG` of the lab host's scripts |
 | `sandbox_id` | | the value of `_SANDBOX_ID` in the guide |
 | `check_timeout` | `120` | seconds a check may take, 10 to 3600 |
-| `tab_urls` | | a tab's port, or `<machine>:<port>`, to the address the browser opens |
+| `tab_urls` | | a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to the address the browser opens |
 | `terminal_url`, `files_url` | `/terminal`, `/files` | where the front door puts the two parts of `student`; empty for a lab without them |
 | `auth_file`, `hosts` | no login | the login: see below; `hosts` has `player` and one name per product |
-| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on |
+| `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on, and `<site>.<machine>:<port>` |
 | `track` | `true` | `false` for a lab without chapters |
 | `track_scripts` | `false` | `true` runs the track's own setup and cleanup |
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`: the tabs where a chapter names none |

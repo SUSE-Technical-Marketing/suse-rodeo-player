@@ -89,6 +89,8 @@ type (
 		Title string `json:"title"`
 		Type  string `json:"type"`
 		URL   string `json:"url"` // "" = this lab has no such page
+		// NewWindow is for a page that does not work inside this one.
+		NewWindow bool `json:"new_window,omitempty"`
 	}
 	moveView struct {
 		Action   string       `json:"action"`
@@ -254,7 +256,7 @@ func (p *player) tabs(chapter int) []tabView {
 				address = withQuery(address, "shell", strconv.Itoa(shells[address]))
 			}
 		}
-		out = append(out, tabView{i, t.Title, t.Type, address})
+		out = append(out, tabView{i, t.Title, t.Type, address, t.NewWindow})
 	}
 	return out
 }
@@ -285,7 +287,9 @@ func (p *player) tabURL(t track.Tab) string {
 		return withQuery(p.cfg.TerminalURL, "machine", student)
 	case t.Type == "terminal":
 		return p.cfg.TerminalURL
-	case t.Type == "service" && t.Port != nil:
+	case t.URL != "":
+		return t.URL
+	case (t.Type == "service" || t.Type == "website" || t.Type == "browser") && t.Port != nil:
 		address := p.cfg.TabURL(t.Hostname, strconv.Itoa(*t.Port))
 		if address != "" && t.Path != "/" && tabPath.MatchString(t.Path) && !strings.HasPrefix(t.Path, "//") {
 			return strings.TrimRight(address, "/") + t.Path

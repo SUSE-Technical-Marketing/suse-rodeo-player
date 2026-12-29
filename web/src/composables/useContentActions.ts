@@ -42,7 +42,7 @@ export function useContentActions() {
     const target = event.target as Element;
     const button = target.closest<HTMLElement>(".rodeo-tab-button, .copy, .paste, .rodeo-var");
     if (!button) return;
-    if (button.matches(".rodeo-tab-button")) tabs.show(Number(button.dataset["tab"]));
+    if (button.matches(".rodeo-tab-button")) tabs.open(Number(button.dataset["tab"]));
     else if (button.matches(".copy")) void copy(codeOf(button), button);
     else if (button.matches(".paste")) void paste(button);
     else void copy(button.textContent ?? "", button);

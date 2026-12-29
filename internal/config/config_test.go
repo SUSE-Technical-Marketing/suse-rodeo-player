@@ -38,13 +38,13 @@ func TestParse(t *testing.T) {
 }
 
 func TestMachines(t *testing.T) {
-	c, err := parse(strings.NewReader(`{"track_dir": "t", "state_dir": "s", "tab_urls": {"443": "https://a/", "vega:443": "https://b/"},
+	c, err := parse(strings.NewReader(`{"track_dir": "t", "state_dir": "s", "tab_urls": {"443": "https://a/", "vega:443": "https://b/", "rancher.vega:443": "https://r/"},
 		"machines": {"vega": {"student": "root@192.168.122.9"}, "polaris": {"scripts": "root@polaris"}},
 		"lab_tabs": [{"type": "terminal", "hostname": "vega"}, {"type": "service", "port": 443, "hostname": "polaris"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]string{"": "https://a/", "kvm-host": "https://a/", "vega": "https://b/", "polaris": "", "old-name": "https://a/"} {
+	for name, want := range map[string]string{"": "https://a/", "kvm-host": "https://a/", "vega": "https://b/", "polaris": "", "old-name": "https://a/", "rancher.vega": "https://r/", "other.vega": ""} {
 		if got := c.TabURL(name, "443"); got != want {
 			t.Errorf("%s: %q", name, got)
 		}

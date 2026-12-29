@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -28,15 +29,6 @@ const (
 )
 
 var kinds = []Kind{Setup, Check, Solve, Cleanup}
-
-// Tab is one tab a chapter asks for.
-type Tab struct {
-	Title    string
-	Type     string // "service", "terminal" or "code"
-	Hostname string
-	Port     *int
-	Path     string
-}
 
 // Chapter is one NN-slug folder of a track.
 type Chapter struct {
@@ -76,6 +68,7 @@ func Load(dir string, allowEmpty bool) ([]Chapter, error) {
 		return nil, err
 	}
 	var chapters []Chapter
+	browsers := sync.OnceValues(func() (map[string]string, error) { return loadBrowsers(dir) })
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
 		text := filepath.Join(path, "assignment.md")
@@ -83,6 +76,9 @@ func Load(dir string, allowEmpty bool) ([]Chapter, error) {
 			continue
 		}
 		c, err := loadChapter(text)
+		if err == nil {
+			err = c.findSites(browsers)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", text, err)
 		}
@@ -153,7 +149,7 @@ func loadChapter(path string) (*Chapter, error) {
 		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind][]Script{},
 	}
 	for _, t := range meta.list("tabs") {
-		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path")}
+		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path"), URL: t.text("url"), NewWindow: t.text("new_window") == "true"}
 		if port := t.text("port"); port != "" {
 			n, err := strconv.Atoi(port)
 			if err != nil {
