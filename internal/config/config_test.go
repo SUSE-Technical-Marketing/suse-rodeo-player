@@ -72,9 +72,13 @@ func TestSites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	probe := func(key string) string {
+		address, host := c.Probe(key)
+		return address + " " + host
+	}
 	for _, got := range [][2]string{
 		{c.TabURL("", "443"), "https://a.lab.example/"}, {c.TabURL("vega", "443"), "https://v.lab.example/"}, {c.TabURL("", "80"), "https://w/"},
-		{c.Probe("443"), "https://10.0.0.1"}, {c.Probe("vega:443"), ""}, {c.Probe("terminal"), "tcp://x:22"}, {c.Probe("80"), ""},
+		{probe("443"), "https://10.0.0.1 a.lab.example"}, {probe("vega:443"), " "}, {probe("terminal"), "tcp://x:22 "}, {probe("80"), " "},
 	} {
 		if got[0] != got[1] {
 			t.Errorf("got %q, want %q", got[0], got[1])

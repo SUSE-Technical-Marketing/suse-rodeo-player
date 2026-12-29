@@ -72,10 +72,12 @@ func (c *Config) validateSites() error {
 	return nil
 }
 
-// Probe is the address that tells whether a tab's page is up, "" for none.
-func (c *Config) Probe(key string) string {
+// Probe is the address that tells whether a tab's page is up, "" for none, and
+// the name to ask it for: one address may have many sites, as a cluster's ingress
+// does, and answers for a name it does not know whether they are up or not.
+func (c *Config) Probe(key string) (address, host string) {
 	if address, set := c.Probes[key]; set {
-		return address
+		return address, ""
 	}
-	return c.Sites[key].Upstream
+	return c.Sites[key].Upstream, c.Sites[key].Host
 }

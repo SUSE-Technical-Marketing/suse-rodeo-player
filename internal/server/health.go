@@ -21,7 +21,7 @@ const (
 // straight to the lab's own addresses, not through the front door.
 type health struct {
 	player *player
-	probe  func(url string) bool
+	probe  func(url, host string) bool
 
 	mu   sync.Mutex // held through a round: never two at once
 	view *healthView
@@ -59,9 +59,9 @@ func (h *health) look() *healthView {
 	var probes sync.WaitGroup
 	for i, t := range tabs {
 		v.Items[i].Name = t.Title
-		if url := p.cfg.Probe(p.probeKey(t)); url != "" {
+		if url, host := p.cfg.Probe(p.probeKey(t)); url != "" {
 			probes.Go(func() {
-				ok := h.probe(url)
+				ok := h.probe(url, host)
 				v.Items[i].OK = &ok
 			})
 		}
@@ -112,8 +112,9 @@ var prober = &http.Client{
 }
 
 // probe reports whether url answers with anything but a server error. A
-// tcp://host:port only has to accept a connection: for ssh.
-func probe(url string) bool {
+// tcp://host:port only has to accept a connection: for ssh. host is the name to ask
+// for, "" for the one in url.
+func probe(url, host string) bool {
 	if address, ok := strings.CutPrefix(url, "tcp://"); ok {
 		conn, err := net.DialTimeout("tcp", address, probeTimeout)
 		if err != nil {
@@ -126,6 +127,7 @@ func probe(url string) bool {
 	if err != nil {
 		return false
 	}
+	req.Host = host
 	req.Header.Set("User-Agent", "rodeo-player-health")
 	res, err := prober.Do(req)
 	if err != nil {

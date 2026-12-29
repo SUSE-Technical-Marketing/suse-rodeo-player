@@ -350,7 +350,7 @@ func TestHealth(t *testing.T) {
 		c.Probes = map[string]string{"8443": "https://10.0.0.10/down", "terminal": "http://127.0.0.1:7681/", "editor": ""}
 	})
 	var probes atomic.Int32
-	l.health.probe = func(url string) bool { probes.Add(1); return !strings.HasSuffix(url, "down") }
+	l.health.probe = func(url, _ string) bool { probes.Add(1); return !strings.HasSuffix(url, "down") }
 	for range 2 { // the second comes from the first
 		if got := l.get("/api/health").Body.String(); got != `{"checked":true,"ready":false,"items":[{"name":"Harvester","ok":false},{"name":"Terminal","ok":true},{"name":"Files","ok":null}],"setup":"waiting","chapter":0}` {
 			t.Error(got)
@@ -369,12 +369,12 @@ func TestProbe(t *testing.T) {
 	status := 200
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
 	for code, want := range map[int]bool{200: true, 401: true, 404: true, 500: false, 503: false} {
-		if status = code; probe(s.URL) != want {
+		if status = code; probe(s.URL, "") != want {
 			t.Error(code)
 		}
 	}
 	s.Close()
-	if probe(s.URL) || probe(":") {
+	if probe(s.URL, "") || probe(":", "") {
 		t.Error("nothing answers there")
 	}
 }
@@ -495,11 +495,11 @@ func TestTooManyWrongLinks(t *testing.T) {
 func TestProbeOfAPort(t *testing.T) {
 	s := httptest.NewServer(http.NotFoundHandler())
 	address := "tcp://" + s.Listener.Addr().String()
-	if !probe(address) {
+	if !probe(address, "") {
 		t.Error("not up")
 	}
 	s.Close()
-	if probe(address) {
+	if probe(address, "") {
 		t.Error("still up")
 	}
 }
@@ -510,8 +510,27 @@ func TestHealthOfAnotherMachine(t *testing.T) {
 		c.Probes = map[string]string{"terminal": "up", "vega:terminal": "down"}
 	})
 	l.runner.Chapters[0].Tabs = []track.Tab{{Title: "A", Type: "terminal"}, {Title: "B", Type: "terminal", Hostname: "vega"}}
-	l.health.probe = func(url string) bool { return url == "up" }
+	l.health.probe = func(url, _ string) bool { return url == "up" }
 	if h := l.health.look(); !*h.Items[0].OK || *h.Items[1].OK || h.Ready {
 		t.Errorf("%+v", h)
+	}
+}
+
+func TestProbeAsksForTheSite(t *testing.T) {
+	// As a cluster's ingress: 404 for a name it does not know, 503 for a site that is down.
+	ingress := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Host {
+		case "up.lab.example":
+		case "down.lab.example":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ingress.Close()
+	for host, want := range map[string]bool{"up.lab.example": true, "down.lab.example": false, "": true} {
+		if got := probe(ingress.URL, host); got != want {
+			t.Errorf("%q: %v", host, got)
+		}
 	}
 }
