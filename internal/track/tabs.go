@@ -31,7 +31,11 @@ type Tab struct {
 // Machine is the name of the machine the tab is about.
 func (t *Tab) Machine() string { return t.Hostname[strings.LastIndexByte(t.Hostname, '.')+1:] }
 
-var sandboxSite = regexp.MustCompile(`^(https?)://([A-Za-z0-9.-]+)\.(?:\$\{_SANDBOX_ID\}|\$_SANDBOX_ID|[A-Za-z0-9-]+)\.instruqt\.io(?::(\d{1,5}))?(/.*)?$`)
+// sandboxSite is an address of Instruqt's. The sandbox's domain in it is written out, or
+// ${_SANDBOX_DNS}, for which some labs have another: ${_SANDBOX_DNS:-${_SANDBOX_ID}.instruqt.io}.
+var sandboxSite = regexp.MustCompile(`^(https?)://([A-Za-z0-9.-]+)\.` +
+	`(?:(?:\$\{_SANDBOX_ID\}|\$_SANDBOX_ID|[A-Za-z0-9-]+)\.instruqt\.io|\$_SANDBOX_DNS|\$\{_SANDBOX_DNS(?::?-(?:\$\{\w+\}|[^{}])*)?\})` +
+	`(?::(\d{1,5}))?(/.*)?$`)
 
 // site makes the tab show the page at address.
 func (t *Tab) site(address string) error {
