@@ -8,9 +8,6 @@ with the page inside.
 player on the lab host and writes its configuration. The player started there and
 was rewritten in Go from its Python version.
 
-> **Status:** replaces the Python player, its files service, ttyd and the separate
-> Caddy. rodeo-cli does not install this player yet.
-
 ## Commands
 
 | Command | What it does |

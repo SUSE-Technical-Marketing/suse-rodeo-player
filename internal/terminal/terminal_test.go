@@ -107,10 +107,15 @@ func TestAShellInTheHomeOfThePagesSize(t *testing.T) {
 func TestAPasteWaitsForEnter(t *testing.T) {
 	p := open(t)
 	p.sees("\x1b[?2004h") // what tells the page to mark a paste
-	p.types("\x1b[200~echo one\recho two\x1b[201~")
+	p.types("\x1b[200~echo $((40+1))\recho $((40+2))\x1b[201~")
 	time.Sleep(300 * time.Millisecond)
 	p.types("\r")
-	p.sees("one\r\ntwo\r\n")
+	p.sees("42\r\n")
+	// Some systems have the shell print marks of its own around each command.
+	_, after, ran := strings.Cut(p.out.String(), "41\r\n")
+	if between, _, _ := strings.Cut(after, "42\r\n"); !ran || strings.Contains(between, "ready> ") {
+		t.Errorf("the first command ran before Enter: %q", p.out.String())
+	}
 }
 
 func TestTheStudentsOwnSettingsWin(t *testing.T) {
