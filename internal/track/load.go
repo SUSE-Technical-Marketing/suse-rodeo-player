@@ -5,6 +5,7 @@ package track
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -101,6 +102,19 @@ func Load(dir string, allowEmpty bool) ([]Chapter, error) {
 		return nil, fmt.Errorf("no NN-slug/assignment.md chapters under %s", dir)
 	}
 	return chapters, nil
+}
+
+// ScriptsDir is the folder with the scripts of the track as a whole.
+const ScriptsDir = "track_scripts"
+
+// LoadScripts returns the track's own setup and cleanup, as a chapter without
+// text. A track may have none.
+func LoadScripts(dir string) (*Chapter, error) {
+	c := &Chapter{Index: -1, Dir: ScriptsDir, Path: filepath.Join(dir, ScriptsDir), Scripts: map[Kind][]Script{}}
+	if _, err := os.Stat(c.Path); errors.Is(err, fs.ErrNotExist) {
+		return c, nil
+	}
+	return c, c.findScripts()
 }
 
 // findScripts takes every file named like a script. Whether its machine exists

@@ -20,6 +20,7 @@ import (
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/machine"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
 )
 
@@ -36,13 +37,12 @@ var (
 // behind can hold the connection open.
 const goodbye = 2 * time.Second
 
-// runRemote runs the script at path on another machine. Everything goes over
+// runRemote runs the script on its machine, another one than this. Everything goes over
 // the one ssh connection, see remote.sh: the script and its variables, so that
-// none shows in a process list, and its calls of `agent`. So scripts that run on
-// several machines at once see each other's variables.
-func (r *Runner) runRemote(m config.Machine, path string, timeout time.Duration) (result, error) {
+// none shows in a process list, and its calls of `agent`: all variables are here.
+func (r *Runner) runRemote(m config.Machine, s track.Script, timeout time.Duration) (result, error) {
 	start := time.Now()
-	text, err := os.ReadFile(filepath.Clean(path))
+	text, err := os.ReadFile(filepath.Clean(s.Path))
 	if err != nil {
 		return result{}, err
 	}
@@ -58,7 +58,7 @@ func (r *Runner) runRemote(m config.Machine, path string, timeout time.Duration)
 		return result{}, err
 	}
 
-	code, ended := r.serve(in, bufio.NewReader(out), bundle(environment(m), string(text), remoteAgent, failMessage))
+	code, ended := r.serve(s.Machine, in, bufio.NewReader(out), bundle(environment(m), string(text), remoteAgent, failMessage))
 	timedOut := !ended && ctx.Err() != nil
 	_ = in.Close()
 	hurry := time.AfterFunc(goodbye, cancel)
@@ -72,9 +72,9 @@ func (r *Runner) runRemote(m config.Machine, path string, timeout time.Duration)
 	return res, nil
 }
 
-// serve sends the bundle and answers the script's questions until it ends. It
-// returns false when the connection went first.
-func (r *Runner) serve(in io.Writer, out *bufio.Reader, bundle []byte) (code int, ended bool) {
+// serve sends the bundle to the machine and answers its script's questions until
+// that ends. It returns false when the connection went first.
+func (r *Runner) serve(name string, in io.Writer, out *bufio.Reader, bundle []byte) (code int, ended bool) {
 	const lost = 255 // as ssh has it
 	if _, err := in.Write(bundle); err != nil {
 		return lost, false
@@ -90,14 +90,14 @@ func (r *Runner) serve(in io.Writer, out *bufio.Reader, bundle []byte) (code int
 				return code, true
 			}
 		case len(words) >= 2 && words[0] == "ask":
-			if _, err := in.Write(r.answer(words[1], words[2:])); err != nil {
+			if _, err := in.Write(r.answer(name, words[1], words[2:])); err != nil {
 				return lost, false
 			}
 		}
 	}
 }
 
-func (r *Runner) answer(to string, words []string) []byte {
+func (r *Runner) answer(name, to string, words []string) []byte {
 	args := make([]string, len(words))
 	for i, w := range words {
 		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(w, "."))
@@ -107,7 +107,7 @@ func (r *Runner) answer(to string, words []string) []byte {
 		args[i] = string(raw)
 	}
 	var stdout, stderr bytes.Buffer
-	code := vars.Agent(r.varsFile, args, &stdout, &stderr)
+	code := vars.Agent(r.varsFile, name, args, &stdout, &stderr)
 	encode := base64.StdEncoding.EncodeToString
 	return fmt.Appendf(nil, "%s %d .%s .%s\n", to, code, encode(stdout.Bytes()), encode(stderr.Bytes()))
 }

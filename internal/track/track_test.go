@@ -78,7 +78,7 @@ func TestARealTrackReadsAsBefore(t *testing.T) {
 		for j, tab := range want.Tabs {
 			same(t, c.Dir+" tab", []any{c.Tabs[j].Title, c.Tabs[j].Type, c.Tabs[j].Port}, []any{tab.Title, tab.Type, tab.Port})
 		}
-		body := Render(c.Body, g.Values, func(_, port string) string { return g.URLs[port] })
+		body := Render(c.Body, func(_, key string) (string, bool) { v, ok := g.Values[key]; return v, ok }, func(_, port string) string { return g.URLs[port] })
 		if body != want.Body {
 			t.Errorf("%s renders differently:\n%s\n--- want\n%s", c.Dir, body, want.Body)
 		}
@@ -118,6 +118,9 @@ func TestVariablesAndButtons(t *testing.T) {
 	}{
 		"escaped":         {pw, map[string]string{"PW": "<b>&"}, `<code class="rodeo-var" title="Click to copy">&lt;b&gt;&amp;</code>`},
 		"not set":         {pw, nil, `<span class="rodeo-var-missing">PW not set</span>`},
+		"of its machine":  {pw, map[string]string{"PW": "own", "vega PW": "other"}, `<code class="rodeo-var" title="Click to copy">own</code>`},
+		"of another one":  {`[[Instruqt-Var key="PW" hostname="vega"]]`, map[string]string{"PW": "own"}, `<span class="rodeo-var-missing">PW not set</span>`},
+		"of no machine":   {`[[Instruqt-Var key="PW"]]`, map[string]string{" PW": "x"}, `<code class="rodeo-var" title="Click to copy">x</code>`},
 		"inside a tag":    {`<a href="` + pw + `">x</a>`, map[string]string{"PW": `"x`}, `<a href="&quot;x">x</a>`},
 		"no second round": {pw, map[string]string{"PW": pw}, `<code class="rodeo-var" title="Click to copy">[[ Instruqt-Var key=&quot;PW&quot; hostname=&quot;kvm-host&quot; ]]</code>`},
 		"button": {`a [button label="<span id="x" no>UI</span> 1" variant="success"](tab-0) b`, nil,
@@ -127,7 +130,14 @@ func TestVariablesAndButtons(t *testing.T) {
 		"sandbox address":  {`(https://kvm-host.abc123.instruqt.io:8443/dash) https://h.x.instruqt.io`, nil, `(https://hv.example/dash) /`},
 		"another machine":  {`https://vega.abc123.instruqt.io/x`, nil, `https://vega.example/x`},
 	} {
-		if got := Render(c.body, c.values, url); got != c.want {
+		value := func(hostname, key string) (string, bool) {
+			if hostname != "kvm-host" {
+				key = hostname + " " + key
+			}
+			v, ok := c.values[key]
+			return v, ok
+		}
+		if got := Render(c.body, value, url); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
 		}
 	}

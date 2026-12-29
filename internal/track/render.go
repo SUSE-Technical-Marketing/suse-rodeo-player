@@ -10,7 +10,7 @@ import (
 var (
 	spanOpen    = regexp.MustCompile(`^<span\b([^>]*)>`)
 	rmstoryAttr = regexp.MustCompile(`\blang\s*=|\bhist\s*=|\bno\b`)
-	variable    = regexp.MustCompile(`\[\[\s*Instruqt-Var\s+key="([A-Za-z_][A-Za-z0-9_]*)"[^\]]*\]\]`)
+	variable    = regexp.MustCompile(`\[\[\s*Instruqt-Var\s+key="([A-Za-z_][A-Za-z0-9_]*)"(?:\s+hostname="([^"\]]*)")?[^\]]*\]\]`)
 	// The label ends at the first quote that closes the button, not at the
 	// first quote: a real one holds a <span id="...">.
 	button = regexp.MustCompile(`\[button\s+label="(.*?)"(?:\s+variant="[^"]*")?\]\(tab-(\d+)\)`)
@@ -23,10 +23,11 @@ var (
 
 // Render gives a chapter's text as Markdown for the page: without rmstory's
 // tags, with the lab's own addresses, the variables filled in and the tab
-// buttons as HTML. url gives the address of a machine's port, or "".
-func Render(body string, values map[string]string, url func(hostname, port string) string) string {
+// buttons as HTML. value gives a machine's variable, and url the address of its
+// port, or "".
+func Render(body string, value func(hostname, key string) (string, bool), url func(hostname, port string) string) string {
 	body = rewriteSandboxURLs(stripRmstorySpans(body), url)
-	return button.ReplaceAllStringFunc(fillVariables(body, values), func(s string) string {
+	return button.ReplaceAllStringFunc(fillVariables(body, value), func(s string) string {
 		m := button.FindStringSubmatch(s)
 		tab, err := strconv.Atoi(m[2])
 		if err != nil {
@@ -95,13 +96,17 @@ func rewriteSandboxURLs(body string, url func(hostname, port string) string) str
 
 // fillVariables puts in the values, escaped: scripts wrote them. A variable
 // that nobody set is shown as such; an empty one would end up in a login box.
-func fillVariables(body string, values map[string]string) string {
+func fillVariables(body string, valueOf func(hostname, key string) (string, bool)) string {
 	var out strings.Builder
 	pos := 0
 	for _, m := range variable.FindAllStringSubmatchIndex(body, -1) {
 		out.WriteString(body[pos:m[0]])
 		key := body[m[2]:m[3]]
-		value, set := values[key]
+		hostname := ""
+		if m[4] >= 0 {
+			hostname = body[m[4]:m[5]]
+		}
+		value, set := valueOf(hostname, key)
 		before := body[:m[0]]
 		switch {
 		case strings.LastIndexByte(before, '<') > strings.LastIndexByte(before, '>'):

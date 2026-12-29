@@ -19,6 +19,7 @@
     "editor": "http://127.0.0.1:7682/healthz"
   },
   "track": true,
+  "track_scripts": true,
   "guide_url": "",
   "lab_tabs": [
     {

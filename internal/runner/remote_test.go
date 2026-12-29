@@ -1,8 +1,10 @@
 package runner
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,7 +82,7 @@ exit 7
 	if s.Exit != 7 || s.Machine != "vega" || !slices.Equal(out[:4], want) || out[len(out)-3] != "code 2" {
 		t.Errorf("%+v", s)
 	}
-	if v, _ := l.Variables(); v["A"] != "two\nlines & 'é'" {
+	if v, _ := l.Variables(); v["vega/A"] != "two\nlines & 'é'" {
 		t.Errorf("%q", v)
 	}
 	if _, err := os.Stat(filepath.Dir(out[len(out)-2])); !os.IsNotExist(err) {
@@ -89,14 +91,14 @@ exit 7
 }
 
 func TestMachinesWorkAtTheSameTime(t *testing.T) {
-	wait := `until V=$(agent variable get %); do sleep .05; done; echo "$V"`
+	const wait = "until [ -e %s ]; do sleep .05; done; echo went on"
 	l := newCluster(t, map[string]string{
-		"setup-kvm-host": "agent variable set ONE 1\n" + strings.Replace(wait, "%", "TWO", 1),
-		"setup-polaris":  strings.Replace(wait, "%", "ONE", 1) + "\nagent variable set TWO 2",
-		"setup-vega":     strings.Replace(wait, "%", "TWO", 1),
+		"setup-kvm-host": "touch ~/one\n" + fmt.Sprintf(wait, "~/../net/polaris/two"),
+		"setup-polaris":  fmt.Sprintf(wait, "../../home/one") + "; touch two",
+		"setup-vega":     fmt.Sprintf(wait, "../polaris/two"),
 	})
 	run := l.run(track.Setup)
-	if !run.OK() || len(run) != 3 || run[0].Output != "2\n" || run[1].Output != "1\n" || run[2].Output != "2\n" {
+	if !run.OK() || len(run) != 3 || run[0].Output != "went on\n" || run[1].Output != "went on\n" || run[2].Output != "went on\n" {
 		t.Errorf("%+v %+v %+v", run[0], run[1], run[2])
 	}
 }
@@ -196,4 +198,27 @@ func TestAShutdownStopsTheScript(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 	l.gone("net/vega/pid")
+}
+
+func TestEachMachineHasItsVariables(t *testing.T) {
+	const own = "agent variable set NAME %; agent variable set ONLY_% 1; agent variable get NAME"
+	l := newCluster(t, map[string]string{
+		"setup-kvm-host": strings.ReplaceAll(own, "%", "host"),
+		"setup-vega":     strings.ReplaceAll(own, "%", "vega"),
+		"check-polaris":  "agent variable get NAME; echo $?; agent variable get LAB",
+	})
+	if err := l.SetVariables(map[string]string{"LAB": "all"}); err != nil {
+		t.Fatal(err)
+	}
+	if run := l.run(track.Setup); run[0].Output != "host\n" || run[1].Output != "vega\n" {
+		t.Errorf("%+v %+v", run[0], run[1])
+	}
+	if run := l.run(track.Check); run[0].Output != "1\nall\n" {
+		t.Errorf("another machine's variable: %+v", run[0])
+	}
+	l.Chapters[0].Body = `[[ Instruqt-Var key="NAME" hostname="kvm-host" ]], [[ Instruqt-Var key="NAME" ]], [[ Instruqt-Var key="NAME" hostname="vega" ]], [[ Instruqt-Var key="ONLY_host" hostname="vega" ]], [[ Instruqt-Var key="LAB" hostname="vega" ]]`
+	text, err := l.Render(0)
+	if text = regexp.MustCompile("<[^>]*>").ReplaceAllString(text, ""); err != nil || text != "host, host, vega, ONLY_host not set, all" {
+		t.Error(text, err)
+	}
 }

@@ -42,6 +42,9 @@ func newPlayer(cfg *config.Config) (*player, error) {
 	if err != nil {
 		return nil, err
 	}
+	if whole, err := track.LoadScripts(cfg.TrackDir); err == nil && len(whole.Scripts) > 0 && !cfg.TrackScripts {
+		slog.Warn("the track's own scripts do not run here, see track_scripts in the configuration")
+	}
 	p := &player{cfg: cfg, runner: r, pos: r.Position()}
 	p.health = &health{player: p, probe: probe}
 	return p, nil

@@ -1,4 +1,4 @@
-import { enterLab, expect, HOME, labLink, openTab, PLAYER, read, REMOTE, Terminal, test } from "./lab";
+import { enterLab, expect, HOME, labLink, openStep, openTab, PLAYER, read, REMOTE, Terminal, test } from "./lab";
 
 test("every part of the lab reports healthy", async ({ page }) => {
   await page.goto(labLink());
@@ -60,6 +60,13 @@ test("a player that stops shows as a lost connection, and comes back", async ({ 
 
 test("the setups of both machines run together, each as root on its own", async ({ page }) => {
   await enterLab(page);
-  // user | the machine's variable | the end of its address and port | what the other setup published
-  expect(read(`${REMOTE}/setup`)).toBe("root|polaris|.168.122.9 22|a secret & more\n");
+  // user | the machine's variable | the end of its address and port | what the other setup did | its own variable
+  expect(read(`${REMOTE}/setup`)).toBe("root|polaris|.168.122.9 22|from the host|vega\n");
+});
+
+test("what the setups set shows at once, each machine with its own variables", async ({ page }) => {
+  await enterLab(page);
+  const step = await openStep(page, "Leave a mark");
+  await expect(step).toContainText("Set by the lab host and vega: a secret & more, MINE not set.");
+  expect(read(`${REMOTE}/track`)).toBe("once\n");
 });

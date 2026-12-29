@@ -49,6 +49,9 @@ const BUSY: Record<Action, string> = {
   skip: "Skipping ahead",
 };
 
+/** In place of a chapter: a script of the track itself. */
+const WHOLE_TRACK = -1;
+
 /**
  * What the lab is doing, or "" when idle. A passed check goes on to run the
  * cleanup and the next chapter's setup under the same move; say so.
@@ -56,6 +59,7 @@ const BUSY: Record<Action, string> = {
 export function busyLabel(state: LabState): string {
   if (!state.busy) return "";
   const script = state.busy_script;
+  if (script?.chapter === WHOLE_TRACK) return "Setting up the lab";
   if ((state.busy === "check" || state.busy === "next") && script && script.kind !== "check") {
     const passed = state.busy === "check" ? "Check passed. " : "";
     const doing = script.kind === "setup" ? "Setting up" : "Wrapping up";

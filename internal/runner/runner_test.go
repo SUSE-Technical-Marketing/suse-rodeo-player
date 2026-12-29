@@ -13,13 +13,14 @@ import (
 	"time"
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
 )
 
 // The test program stands in for the player when a script calls `agent`.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "agent" {
-		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Args[2:], os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.Args[2:], os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }
@@ -29,8 +30,9 @@ var scripts = []string{"setup check solve", "setup check solve cleanup", "check 
 
 type lab struct {
 	*Runner
-	t   *testing.T
-	dir string
+	t     *testing.T
+	dir   string
+	built bool // the installer built the lab: no track_scripts
 }
 
 // newLab makes a track whose scripts note that they ran. body adds lines to
@@ -40,7 +42,7 @@ func newLab(t *testing.T, body map[string]string) *lab {
 	l := &lab{t: t, dir: t.TempDir()}
 	for i, kinds := range scripts {
 		chapter := fmt.Sprintf("%s/track/%02d-c%d", l.dir, i+1, i+1)
-		write(t, chapter+"/assignment.md", fmt.Sprintf("---\ntitle: C%d\n---\nip [[ Instruqt-Var key=\"IP\" hostname=\"x\" ]]", i+1))
+		write(t, chapter+"/assignment.md", fmt.Sprintf("---\ntitle: C%d\n---\nip [[ Instruqt-Var key=\"IP\" hostname=\"kvm-host\" ]]", i+1))
 		for _, kind := range strings.Fields(kinds) {
 			name := fmt.Sprintf("%d %s", i+1, kind)
 			write(t, chapter+"/"+kind+"-kvm-host", fmt.Sprintf("#!/bin/bash\necho '%s' >> \"$HOME/calls\"\necho '%s output'\n%s\n", name, name, body[name]))
@@ -66,12 +68,21 @@ func write(t *testing.T, path, text string) {
 func (l *lab) restart() {
 	l.t.Helper()
 	r, err := New(&config.Config{
-		TrackDir: l.dir + "/track", Host: "kvm-host", Home: l.dir + "/home", Kubeconfig: "/kc", CheckTimeout: 60, SandboxID: "box", Track: true,
+		TrackDir: l.dir + "/track", StateDir: l.dir + "/state", Host: "kvm-host", Home: l.dir + "/home", Kubeconfig: "/kc", CheckTimeout: 60, SandboxID: "box", Track: true,
+		TrackScripts: !l.built,
 	}, l.dir+"/state")
 	if err != nil {
 		l.t.Fatal(err)
 	}
 	l.Runner = r
+}
+
+// whole gives the track scripts of its own, which note that they ran.
+func (l *lab) whole(setup string) {
+	l.t.Helper()
+	write(l.t, l.dir+"/track/track_scripts/setup-kvm-host", "echo 'track setup' >> \"$HOME/calls\"\n"+setup)
+	write(l.t, l.dir+"/track/track_scripts/cleanup-kvm-host", "echo \"track cleanup $(agent variable get ID)\" >> \"$HOME/calls\"")
+	l.restart()
 }
 
 // calls gives the scripts that ran since the last time it was asked.
@@ -225,7 +236,7 @@ func TestWhatAScriptGets(t *testing.T) {
 	}
 	want := map[string]string{
 		"PATH": l.dir + "/state/bin:" + systemPath, "HOME": l.dir + "/home", "KUBECONFIG": "/kc", "LANG": "C.UTF-8",
-		vars.EnvFile: l.dir + "/state/vars.json", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
+		vars.EnvFile: l.dir + "/state/vars.json", vars.EnvMachine: "kvm-host", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
 	}
 	for _, own := range []string{"PWD", "SHLVL", "_"} { // bash's
 		delete(env, own)
@@ -302,5 +313,69 @@ func TestTrackTest(t *testing.T) {
 	got = nil
 	if _, err := l.Test(nil, false, report); err != nil || len(got) != 3 {
 		t.Error("goes on after a failure", got, err)
+	}
+}
+
+func TestTheTracksOwnScripts(t *testing.T) {
+	l := newLab(t, nil)
+	l.whole(`agent variable set ID 7; [ -e "$HOME/ok" ]`)
+	l.fails("the lab's setup failed; retry it first", l.Enter)
+	l.fails("the lab's setup failed; retry it first", func() (*Move, error) { return l.Skip(1) })
+	l.at(0, false, nil, nil)
+	l.wantCalls("track setup", "track setup")
+	write(t, l.dir+"/home/ok", "")
+	l.passes(l.Enter())
+	l.wantCalls("track setup", "1 setup")
+	// Once is enough, also after a restart.
+	l.restart()
+	l.passes(l.Enter())
+	l.passes(l.Skip(1))
+	l.wantCalls("1 setup", "1 solve", "2 setup")
+	if run, err := l.Cleanup(); err != nil || !run.OK() || len(run) != 1 {
+		t.Error(run, err)
+	}
+	l.wantCalls("track cleanup 7")
+}
+
+func TestATrackWhoseLabIsAlreadyBuilt(t *testing.T) {
+	l := newLab(t, nil)
+	l.built = true
+	l.whole("exit 1")
+	write(t, l.dir+"/track/track_scripts/setup-unknown", "")
+	l.restart()
+	l.passes(l.Enter())
+	if run, err := l.Cleanup(); err != nil || run != nil {
+		t.Error(run, err)
+	}
+	l.wantCalls("1 setup")
+	l.built = false
+	if _, err := New(&config.Config{TrackDir: l.dir + "/track", Host: "kvm-host", Track: true, TrackScripts: true}, l.dir+"/state"); err == nil || !strings.Contains(err.Error(), "unknown") {
+		t.Error("a track script for a machine nobody knows:", err)
+	}
+}
+
+func TestTrackTestOfTheWhole(t *testing.T) {
+	l := newLab(t, nil)
+	l.whole("agent variable set ID 7")
+	test := func() (chapters []string, calls []string) {
+		t.Helper()
+		r, err := ForTest(l.cfg, l.dir+"/test-state")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := r.Test(nil, false, func(c *ChapterTest) { chapters = append(chapters, c.Chapter) }); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		return chapters, l.calls()
+	}
+	chapters, calls := test()
+	if len(chapters) != 6 || chapters[5] != track.ScriptsDir || calls[0] != "track setup" || calls[len(calls)-1] != "track cleanup 7" {
+		t.Error(chapters, calls)
+	}
+	// Not under the student, whose lab it would undo.
+	l.passes(l.Enter())
+	l.calls()
+	if chapters, calls = test(); len(chapters) != 5 || slices.Contains(calls, "track setup") || slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "track cleanup") }) {
+		t.Error(chapters, calls)
 	}
 }

@@ -31,6 +31,7 @@ const usage = `usage: suse-rodeo-player COMMAND [OPTIONS]
   serve     the lab's page and its API, on loopback
   student   the terminal and the files of the editor tabs, on loopback, as the student
   set       give the guide variables: a JSON object on standard input
+  cleanup   run the track's own cleanup: before the lab is destroyed
   test      run every chapter's setup, check, solve, check and cleanup (solves the lab)
   version   print the version
 
@@ -54,10 +55,12 @@ func main() {
 		err = serveStudent(args)
 	case "set":
 		err = set(args)
+	case "cleanup":
+		err = cleanup(args)
 	case "test":
 		err = test(args)
 	case "agent":
-		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), args, os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), args, os.Stdout, os.Stderr))
 	case "version", "--version":
 		fmt.Println(versionText())
 	case "help", "-h", "--help":
@@ -67,7 +70,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
-		if !errors.Is(err, errTestFailed) {
+		if !errors.Is(err, errReported) {
 			fmt.Fprintln(os.Stderr, "suse-rodeo-player:", err)
 		}
 		os.Exit(1)
@@ -161,7 +164,31 @@ func set(args []string) error {
 	return r.SetVariables(values)
 }
 
-var errTestFailed = errors.New("the track test failed")
+// cleanup undoes what the track's setup made outside the lab, such as accounts.
+func cleanup(args []string) error {
+	cfg, err := options("cleanup", args, nil)
+	if err != nil {
+		return err
+	}
+	r, err := runner.New(cfg, cfg.StateDir)
+	if err != nil {
+		return err
+	}
+	done, err := r.Cleanup()
+	if err != nil {
+		return err
+	}
+	for _, s := range done { // not what they said: scripts print passwords
+		fmt.Printf("cleanup-%s: %s\n", s.Machine, result(runner.Run{s}))
+	}
+	if !done.OK() {
+		return errReported
+	}
+	return nil
+}
+
+// errReported is a failure that the output already told.
+var errReported = errors.New("failed")
 
 func test(args []string) error {
 	var keepGoing bool
@@ -179,38 +206,32 @@ func test(args []string) error {
 			return err
 		}
 	}
-	// The student's progress stays as it is; the variables are the same.
-	r, err := runner.New(cfg, filepath.Join(filepath.Dir(filepath.Clean(cfg.StateDir)), "test-state"))
+	// The student's progress stays as it is.
+	r, err := runner.ForTest(cfg, filepath.Join(filepath.Dir(filepath.Clean(cfg.StateDir)), "test-state"))
 	if err != nil {
-		return err
-	}
-	values, err := vars.Read(filepath.Join(cfg.StateDir, "vars.json"))
-	if err != nil {
-		return err
-	}
-	if err := r.SetVariables(values); err != nil {
 		return err
 	}
 	ok, err := r.Test(expect, keepGoing, func(t *runner.ChapterTest) { report(os.Stdout, t) })
 	if err == nil && !ok {
-		err = errTestFailed
+		err = errReported
 	}
 	return err
 }
 
-func report(w io.Writer, t *runner.ChapterTest) {
-	result := func(run runner.Run) string {
-		s := run.Failed()
-		switch {
-		case len(run) == 0:
-			return "-"
-		case s == nil:
-			return "ok"
-		case s.TimedOut:
-			return "timeout"
-		}
-		return fmt.Sprintf("exit %d", s.Exit)
+func result(run runner.Run) string {
+	s := run.Failed()
+	switch {
+	case len(run) == 0:
+		return "-"
+	case s == nil:
+		return "ok"
+	case s.TimedOut:
+		return "timeout"
 	}
+	return fmt.Sprintf("exit %d", s.Exit)
+}
+
+func report(w io.Writer, t *runner.ChapterTest) {
 	line := fmt.Sprintf("%-45s setup %-8s check %-8s solve %-8s check %-8s cleanup %s\n", t.Chapter,
 		result(t.Setup), result(t.FirstCheck), result(t.Solve), result(t.FinalCheck), result(t.Cleanup))
 	if !t.FirstCheckOK() {

@@ -13,6 +13,7 @@ import (
 
 // state is the student's place in the track, as kept in state.json.
 type state struct {
+	Prepared  bool     `json:"prepared"` // the track's own setup passed
 	Chapters  []string `json:"chapters"` // folder names; another track starts afresh
 	Current   int      `json:"current"`
 	Entered   *int     `json:"entered"` // the chapter whose setup passed

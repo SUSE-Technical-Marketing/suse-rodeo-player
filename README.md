@@ -19,13 +19,28 @@ was rewritten in Go from its Python version.
 | `serve` | the page and its API, on loopback. Runs as root: a track's scripts need it |
 | `student --user student` | the terminal, and the files behind the editor tabs, on loopback port 7682. Gives up root for the student |
 | `set` | gives the guide variables: a JSON object on standard input, so passwords stay out of the process list |
+| `cleanup` | runs the track's own cleanup, see below. For the installer, before it destroys the lab |
 | `test` | runs every chapter's setup, check, solve, check and cleanup. It solves the lab |
 | `version` | prints the version |
 
-`serve`, `set` and `test` read `--config` (default `/etc/rodeo-player/config.json`).
-A track's scripts also get the commands `agent variable set KEY VALUE`, `agent
-variable get KEY`, and `fail-message TEXT`. A script that calls the last one has
-failed, whatever its exit code.
+`serve`, `set`, `cleanup` and `test` read `--config` (default `/etc/rodeo-player/config.json`).
+
+## What a track's scripts can use
+
+- **`agent variable set KEY VALUE`** and **`agent variable get KEY`**, as on
+  Instruqt. The guide shows a value with
+  `[[ Instruqt-Var key="KEY" hostname="MACHINE" ]]`, or "KEY not set". Without a
+  `hostname` it means the lab host. A variable belongs to the machine that set it,
+  and no other sees it. Only values from `suse-rodeo-player set` are for all machines.
+- **`fail-message TEXT`**: the script has failed, whatever its exit code.
+
+They work in a script and in what it runs, not in the student's terminal.
+
+**The track's own scripts**, `track_scripts/setup-<machine>` and
+`cleanup-<machine>`, build the lab as a whole. The setup runs once, before the
+first chapter's, and nobody gets in until it passes. They only run with
+`"track_scripts": true`: an installer that builds the lab itself would do the work
+twice.
 
 ## Labs with several machines
 
@@ -35,8 +50,8 @@ with SSH. A track names a machine in two ways:
 - **A tab's `hostname`:** a terminal or editor tab opens there, with the student's
   key. A service tab shows that machine's port.
 - **A script's name:** `check-vega` runs on `vega`, as root, in root's home. All
-  scripts of a kind run at the same time and share their variables at once, so one
-  may wait for what another sets. A chapter passes when all its checks do.
+  scripts of a kind run at the same time, so one may wait for what another does. A
+  chapter passes when all its checks do.
 
 A machine needs `sshd`, `bash`, coreutils and util-linux. Its key must already be
 in place: nothing asks for a password. **A name that the configuration does not have is an
@@ -67,6 +82,7 @@ unknown key is an error, so a change here needs a release of both.
 | `auth_file`, `hosts` | no login | the login: see below; `hosts` has `player` and one name per product |
 | `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on |
 | `track` | `true` | `false` for a lab without chapters |
+| `track_scripts` | `false` | `true` runs the track's own setup and cleanup |
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`: the tabs where a chapter names none |
 | `guide_url` | | a web guide, for a lab without chapters |
 | `credentials_file` | none | `[{"label", "user", "password"}]` for the products |

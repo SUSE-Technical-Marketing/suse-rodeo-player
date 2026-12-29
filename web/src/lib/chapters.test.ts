@@ -29,6 +29,7 @@ test("a passed check that sets up the next chapter no longer says it is checking
   expect(busyLabel(labState({ busy: "check" }))).toBe("Checking your work");
   expect(busyLabel(labState({ busy: "check", busy_script: { chapter: 1, kind: "setup" } }))).toBe("Check passed. Setting up chapter 2");
   expect(busyLabel(labState({ busy: "next", busy_script: { chapter: 0, kind: "cleanup" } }))).toBe("Wrapping up chapter 1");
+  expect(busyLabel(labState({ busy: "enter", busy_script: { chapter: -1, kind: "setup" } }))).toBe("Setting up the lab");
 });
 
 describe("a move that did not work", () => {

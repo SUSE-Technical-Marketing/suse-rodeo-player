@@ -1,5 +1,10 @@
 // Package vars keeps the lab's variables: values that chapter scripts publish
 // with `agent variable set KEY VALUE` and the guide shows.
+//
+// A variable belongs to the machine that set it, as on Instruqt: the guide asks
+// for [[ Instruqt-Var key="KEY" hostname="MACHINE" ]]. No machine sees what
+// another set. The file has them as "MACHINE/KEY", and as "KEY" those that the
+// installer gave the whole lab.
 package vars
 
 import (
@@ -16,12 +21,24 @@ import (
 	"syscall"
 )
 
-// EnvFile tells a chapter script's `agent` where the variables are.
-const EnvFile = "RODEO_PLAYER_VARS"
+// What a script's `agent` needs to know: where the variables are, and which
+// machine it speaks for.
+const (
+	EnvFile    = "RODEO_PLAYER_VARS"
+	EnvMachine = "RODEO_PLAYER_MACHINE"
+)
 
 var key = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// Read returns the variables in the file, none when there is no file yet.
+// Get returns a machine's variable: its own, or else the whole lab's.
+func Get(all map[string]string, machine, key string) (value string, set bool) {
+	if value, set = all[machine+"/"+key]; !set {
+		value, set = all[key]
+	}
+	return value, set
+}
+
+// Read returns what is in the file, for Get. There may be no file yet.
 func Read(path string) (map[string]string, error) {
 	raw, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -37,9 +54,10 @@ func Read(path string) (map[string]string, error) {
 	return values, nil
 }
 
-// Set adds values to the file, which stays readable by its owner only. Scripts
-// on several machines may do so at once.
-func Set(path string, values map[string]string) error {
+// Set adds a machine's values to the file, which stays readable by its owner
+// only. Scripts on several machines may do so at once. Without a machine the
+// values are for all of them, in place of what each had.
+func Set(path, machine string, values map[string]string) error {
 	for k := range values {
 		if !key.MatchString(k) {
 			return fmt.Errorf("invalid variable name %q", k)
@@ -57,7 +75,14 @@ func Set(path string, values map[string]string) error {
 	if err != nil {
 		return err
 	}
-	maps.Copy(all, values)
+	for k, v := range values {
+		if machine == "" {
+			maps.DeleteFunc(all, func(old, _ string) bool { return strings.HasSuffix(old, "/"+k) })
+			all[k] = v
+		} else {
+			all[machine+"/"+k] = v
+		}
+	}
 	raw, err := json.MarshalIndent(all, "", " ")
 	if err != nil {
 		return err
@@ -84,8 +109,8 @@ func WriteFile(path string, data []byte) error {
 }
 
 // Agent is the `agent` command of chapter scripts, for the variables in the file
-// at path. It returns the exit code.
-func Agent(path string, args []string, stdout, stderr io.Writer) int {
+// at path, on that machine. It returns the exit code.
+func Agent(path, machine string, args []string, stdout, stderr io.Writer) int {
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "agent: "+format+"\n", a...) //nolint:errcheck // nowhere to report it
 		return 2
@@ -95,7 +120,7 @@ func Agent(path string, args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case len(args) == 4 && args[0] == "variable" && args[1] == "set":
-		if err := Set(path, map[string]string{args[2]: args[3]}); err != nil {
+		if err := Set(path, machine, map[string]string{args[2]: args[3]}); err != nil {
 			return fail("%v", err)
 		}
 	case len(args) == 3 && args[0] == "variable" && args[1] == "get":
@@ -103,7 +128,7 @@ func Agent(path string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail("%v", err)
 		}
-		value, ok := values[args[2]]
+		value, ok := Get(values, machine, args[2])
 		if !ok {
 			return 1
 		}

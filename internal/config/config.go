@@ -60,7 +60,10 @@ type Config struct {
 	Probes map[string]string `json:"probes"`
 
 	// Track is false for a lab without chapters: its tabs and a guide link.
-	Track           bool     `json:"track"`
+	Track bool `json:"track"`
+	// TrackScripts has the player run the track's own setup and cleanup. They
+	// build the lab, so not where the installer does that itself.
+	TrackScripts    bool     `json:"track_scripts"`
 	GuideURL        string   `json:"guide_url"`
 	CredentialsFile string   `json:"credentials_file"`
 	LabTabs         []LabTab `json:"lab_tabs"`

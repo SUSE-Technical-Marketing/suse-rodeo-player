@@ -1,5 +1,7 @@
 // Package runner takes a student through a track's chapters.
 //
+//   - The track's own setup, for the lab as a whole, comes before the first
+//     chapter's, once. Its cleanup is for whoever takes the lab down.
 //   - Entering a chapter runs its setup. Until that passes, Check refuses.
 //   - Check runs the check script. When it passes the chapter is complete: its
 //     cleanup runs (a failure is recorded, the move still happens), then the
@@ -9,7 +11,7 @@
 //     setup, solve and cleanup. A failing setup or solve stops it there.
 //
 // A chapter can have such a script for several of the lab's machines. They run at
-// the same time, since one may wait for a variable that another sets, and all of
+// the same time, since one may wait for what another does, and all of
 // them must pass.
 //
 // Those of the lab host run in their chapter's folder with an environment of their own: PATH
@@ -39,6 +41,9 @@ import (
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
 )
+
+// WholeTrack stands for a chapter's index where a script is the track's own.
+const WholeTrack = -1
 
 const (
 	scriptTimeout = 30 * time.Minute // setup, solve and cleanup
@@ -118,6 +123,7 @@ type Running struct {
 type Runner struct {
 	Chapters []track.Chapter
 
+	whole        *track.Chapter // the track's own scripts
 	cfg          *config.Config
 	ssh          string
 	stateDir     string
@@ -143,8 +149,19 @@ func New(c *config.Config, stateDir string) (*Runner, error) {
 			return nil, err
 		}
 	}
+	whole, err := track.LoadScripts(c.TrackDir)
+	if err != nil {
+		return nil, err
+	}
+	if c.TrackScripts {
+		if err := checkMachines(c, whole); err != nil {
+			return nil, err
+		}
+	} else {
+		whole.Scripts = nil
+	}
 	r := &Runner{
-		Chapters: chapters, cfg: c, ssh: "ssh", stateDir: stateDir, varsFile: filepath.Join(stateDir, "vars.json"),
+		Chapters: chapters, whole: whole, cfg: c, ssh: "ssh", stateDir: stateDir, varsFile: filepath.Join(stateDir, "vars.json"),
 		checkTimeout: time.Duration(c.CheckTimeout) * time.Second, maxOutput: maxOutput,
 	}
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
@@ -157,7 +174,7 @@ func New(c *config.Config, stateDir string) (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.env = []string{"PATH=" + bin + ":" + systemPath, "HOME=" + c.Home, "LANG=C.UTF-8", vars.EnvFile + "=" + r.varsFile, "RODEO_PLAYER_FAILED=" + r.failedFile()}
+	r.env = []string{"PATH=" + bin + ":" + systemPath, "HOME=" + c.Home, "LANG=C.UTF-8", vars.EnvFile + "=" + r.varsFile, vars.EnvMachine + "=" + c.Host, "RODEO_PLAYER_FAILED=" + r.failedFile()}
 	if c.Kubeconfig != "" {
 		r.env = append(r.env, "KUBECONFIG="+c.Kubeconfig)
 	}
@@ -235,7 +252,7 @@ func (r *Runner) setRunning(s *Running) {
 	r.running = s
 }
 
-// Variables are the values the guide can show.
+// Variables are the values the guide can show, for vars.Get.
 func (r *Runner) Variables() (map[string]string, error) {
 	values, err := vars.Read(r.varsFile)
 	if err != nil {
@@ -247,8 +264,10 @@ func (r *Runner) Variables() (map[string]string, error) {
 	return values, nil
 }
 
-// SetVariables adds values, as the chapters' `agent variable set` does.
-func (r *Runner) SetVariables(values map[string]string) error { return vars.Set(r.varsFile, values) }
+// SetVariables adds values for all machines.
+func (r *Runner) SetVariables(values map[string]string) error {
+	return vars.Set(r.varsFile, "", values)
+}
 
 // Render gives a chapter's text for the page.
 func (r *Runner) Render(chapter int) (string, error) {
@@ -256,13 +275,27 @@ func (r *Runner) Render(chapter int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return track.Render(r.Chapters[chapter].Body, values, r.cfg.TabURL), nil
+	value := func(hostname, key string) (string, bool) {
+		if r.cfg.Local(hostname) {
+			hostname = r.cfg.Host
+		}
+		return vars.Get(values, hostname, key)
+	}
+	return track.Render(r.Chapters[chapter].Body, value, r.cfg.TabURL), nil
+}
+
+// chapter gives the chapter with that index, or the track's own scripts.
+func (r *Runner) chapter(index int) *track.Chapter {
+	if index == WholeTrack {
+		return r.whole
+	}
+	return &r.Chapters[index]
 }
 
 // scripts runs a chapter's scripts of one kind, on all machines at once. It
 // returns none when there are none.
 func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
-	c := &r.Chapters[chapter]
+	c := r.chapter(chapter)
 	if !c.Has(kind) {
 		return nil, nil
 	}
@@ -300,7 +333,7 @@ func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
 // script runs one script where it belongs.
 func (r *Runner) script(s track.Script, dir string, timeout time.Duration) (result, error) {
 	if m, other := r.cfg.Machines[s.Machine]; other {
-		return r.runRemote(m, s.Path, timeout)
+		return r.runRemote(m, s, timeout)
 	}
 	argv := []string{"/bin/bash", s.Path}
 	if syscall.Access(s.Path, xOK) == nil && hasInterpreter(s.Path) {
@@ -331,7 +364,7 @@ func hasInterpreter(path string) bool {
 // record notes that a script ran and how it ended, never what it said.
 func (r *Runner) record(s *Script) error {
 	line, err := json.Marshal(map[string]any{
-		"ts": float64(time.Now().UnixMilli()) / 1000, "chapter": r.Chapters[s.Chapter].Dir, "kind": s.Kind, "machine": s.Machine,
+		"ts": float64(time.Now().UnixMilli()) / 1000, "chapter": r.chapter(s.Chapter).Dir, "kind": s.Kind, "machine": s.Machine,
 		"exit": s.Exit, "timed_out": s.TimedOut, "seconds": math.Round(s.Took.Seconds()*100) / 100,
 	})
 	if err != nil {
@@ -345,8 +378,36 @@ func (r *Runner) record(s *Script) error {
 	return errors.Join(err, f.Close())
 }
 
+// prepare runs the track's own setup unless it passed before. The chapters
+// count on it, so without it there is no way in.
+func (r *Runner) prepare(m *Move) (bool, error) {
+	if r.state.Prepared || !r.whole.Has(track.Setup) {
+		return true, nil
+	}
+	setup, err := r.scripts(WholeTrack, track.Setup)
+	if err != nil {
+		return false, err
+	}
+	if !m.add(setup).OK() {
+		m.stop("the lab's setup failed; retry it first")
+		return false, nil
+	}
+	r.state.Prepared = true
+	return true, r.save()
+}
+
+// Cleanup runs the track's own cleanup. What it cleans up is gone after that:
+// it is for the end of the lab, not of the last chapter.
+func (r *Runner) Cleanup() (Run, error) { return r.scripts(WholeTrack, track.Cleanup) }
+
 // Enter runs the current chapter's setup, for the first time or once more.
-func (r *Runner) Enter() (*Move, error) { return r.enter(&Move{}) }
+func (r *Runner) Enter() (*Move, error) {
+	m := &Move{}
+	if ready, err := r.prepare(m); !ready || err != nil {
+		return m, err
+	}
+	return r.enter(m)
+}
 
 func (r *Runner) enter(m *Move) (*Move, error) {
 	setup, err := r.scripts(r.state.Current, track.Setup)
@@ -417,6 +478,9 @@ func (r *Runner) Skip(target int) (*Move, error) {
 		return nil, RefusedError(fmt.Sprintf("skip goes forward only: %d -> %d", from, target))
 	}
 	m := &Move{}
+	if ready, err := r.prepare(m); !ready || err != nil {
+		return m, err
+	}
 	for i := from; i < target; i++ {
 		entered := i == from && r.state.entered()
 		r.state.Current = i

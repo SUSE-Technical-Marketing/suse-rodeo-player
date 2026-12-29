@@ -92,12 +92,17 @@ configure() { # what the installer writes, and more in chapter 1 for the other m
   local chapter=$OUT/track/01-arrive
   sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
     "$chapter/assignment.md"
-  # The two setups run together: this one waits for the other's variable.
-  echo 'agent variable set FROM_HOST "a secret & more"' >> "$chapter/setup-kvm-host"
+  # The two setups run together: vega's waits for the other. Here they share a disk.
+  echo 'echo "from the host" > /srv/remote/from-host' >> "$chapter/setup-kvm-host"
   cat > "$chapter/setup-vega" <<'SETUP'
-until secret=$(agent variable get FROM_HOST); do sleep .2; done
-echo "$(id -un)|$RANCHER_HOSTNAME|${SSH_CONNECTION##* 192}|$secret" > /srv/remote/setup
+until [ -s /srv/remote/from-host ]; do sleep .2; done
+echo "$(id -un)|$RANCHER_HOSTNAME|${SSH_CONNECTION##* 192}|$(cat /srv/remote/from-host)|$(agent variable get WHOSE)" > /srv/remote/setup
 SETUP
+  # The track's own setup, on both machines, with a variable of the same name.
+  mkdir "$OUT/track/track_scripts"
+  printf '%s\n' 'agent variable set WHOSE "the lab host"' 'agent variable set MINE "a secret & more"' > "$OUT/track/track_scripts/setup-kvm-host"
+  echo 'agent variable set WHOSE vega; echo once >> /srv/remote/track' > "$OUT/track/track_scripts/setup-vega"
+  sed -i 's|^The password is .*|Set by [[ Instruqt-Var key="WHOSE" hostname="kvm-host" ]] and [[ Instruqt-Var key="WHOSE" hostname="vega" ]]: [[ Instruqt-Var key="MINE" hostname="kvm-host" ]], [[ Instruqt-Var key="MINE" hostname="vega" ]].\n\n&|' "$chapter/assignment.md"
   echo '[ -e /srv/remote/ready ] || fail-message "vega is not ready"' > "$chapter/check-vega"
 }
 
