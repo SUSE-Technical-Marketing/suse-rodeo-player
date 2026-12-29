@@ -9,11 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -58,7 +56,7 @@ func (r *Runner) runRemote(m config.Machine, s track.Script, timeout time.Durati
 		return result{}, err
 	}
 
-	code, ended := r.serve(s.Machine, in, bufio.NewReader(out), bundle(environment(m), string(text), remoteAgent, failMessage))
+	code, ended := r.serve(s.Machine, in, bufio.NewReader(out), bundle(r.starter(m.Environment, nil), string(text), remoteAgent, failMessage))
 	timedOut := !ended && ctx.Err() != nil
 	_ = in.Close()
 	hurry := time.AfterFunc(goodbye, cancel)
@@ -107,21 +105,11 @@ func (r *Runner) answer(name, to string, words []string) []byte {
 		args[i] = string(raw)
 	}
 	var stdout, stderr bytes.Buffer
-	code := vars.Agent(r.varsFile, name, args, &stdout, &stderr)
+	// This is the player's environment, not the script's: agent.sh looks in that.
+	elsewhere := func(string) (string, bool) { return "", false }
+	code := vars.Agent(r.varsFile, name, elsewhere, args, &stdout, &stderr)
 	encode := base64.StdEncoding.EncodeToString
 	return fmt.Appendf(nil, "%s %d .%s .%s\n", to, code, encode(stdout.Bytes()), encode(stderr.Bytes()))
-}
-
-// environment is what the script gets besides what logging in gives: a file for
-// the shell to read.
-func environment(m config.Machine) string {
-	all := map[string]string{"PATH": systemPath, "LANG": "C.UTF-8"}
-	maps.Copy(all, m.Environment)
-	var b strings.Builder
-	for _, k := range slices.Sorted(maps.Keys(all)) {
-		fmt.Fprintf(&b, "export %s=%s\n", k, machine.Quote(all[k]))
-	}
-	return b.String()
 }
 
 func bundle(files ...string) []byte {

@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -42,7 +43,7 @@ func newCluster(t *testing.T, scripts map[string]string) *lab {
 	r, err := New(&config.Config{
 		TrackDir: l.dir + "/track", Host: "kvm-host", Home: l.dir + "/home", CheckTimeout: 60, Track: true,
 		Machines: map[string]config.Machine{
-			"vega":    {Scripts: "vega", Environment: map[string]string{"RANCHER_HOSTNAME": "it's $polaris"}},
+			"vega":    {Scripts: "vega", Environment: config.Environment{Variables: map[string]string{"RANCHER_HOSTNAME": "it's $polaris"}}},
 			"polaris": {Scripts: "polaris"}, "down": {Scripts: "down"},
 		},
 	}, l.dir+"/state")
@@ -220,5 +221,58 @@ func TestEachMachineHasItsVariables(t *testing.T) {
 	text, err := l.Render(0)
 	if text = regexp.MustCompile("<[^>]*>").ReplaceAllString(text, ""); err != nil || text != "host, host, vega, ONLY_host not set, all" {
 		t.Error(text, err)
+	}
+}
+
+func TestTheTracksEnvironment(t *testing.T) {
+	const show = `echo "$_SANDBOX_ID|$FILE|$BOTH|$SPACES|$HOME|$(type -P agent | grep -c "/bin/agent$")"
+agent variable get FILE
+agent variable get HERE || echo not here
+agent variable get SET; [ "$(basename "$PATH")" = more ] && echo path`
+	scripts := map[string]string{"setup-kvm-host": "agent variable set SET own\n" + show, "setup-vega": show, "setup-polaris": show}
+	l := newCluster(t, scripts)
+	// As such files are: some exported and some not, one value in another, and more on the path.
+	const file = `export FILE=%s
+BOTH=file; SPACES="a  b $FILE"
+export HOME=/nowhere PATH="$PATH:/more" # the player's own wins on the lab host
+echo noise; cat; d=/nowhere; set -- lost
+`
+	home := l.dir + "/home"
+	write(t, l.dir+"/host env", fmt.Sprintf(file, "host"))
+	write(t, l.dir+"/vega.env", strings.Replace(fmt.Sprintf(file, "vega"), "HOME=/nowhere", "", 1))
+	l.cfg.SandboxID, l.cfg.EnvFile, l.cfg.Variables = "box", l.dir+"/host env", map[string]string{"BOTH": "it's $config"}
+	vega := l.cfg.Machines["vega"]
+	vega.Environment = config.Environment{EnvFile: l.dir + "/vega.env", Variables: map[string]string{"BOTH": "vega's", "HERE": "vega only"}}
+	l.cfg.Machines["vega"] = vega
+	again := func() map[string]string {
+		t.Helper()
+		r, err := New(l.cfg, l.dir+"/state")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.ssh, l.Runner = l.dir+"/net/ssh", r
+		out := map[string]string{}
+		for _, s := range l.run(track.Setup) {
+			out[s.Machine] = fmt.Sprint(s.Exit, " ", s.Output)
+		}
+		return out
+	}
+	want := map[string]string{
+		"kvm-host": "0 noise\nbox|host|it's $config|a  b host|" + home + "|1\nhost\nnot here\nown\npath\n",
+		"vega":     "0 noise\nbox|vega|vega's|a  b vega|" + l.dir + "/net/vega|1\nvega\nvega only\npath\n",
+		// It has none of the others', and says so.
+		"polaris": "1 box||||" + l.dir + "/net/polaris|1\nnot here\n",
+	}
+	if got := again(); !maps.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	// It is read again for every script, and a script does not run without it.
+	write(t, l.dir+"/host env", "FILE=new")
+	if err := os.Remove(l.dir + "/vega.env"); err != nil {
+		t.Fatal(err)
+	}
+	got := again()
+	if !strings.Contains(got["kvm-host"], "box|new|") || got["vega"] != "1 [rodeo player] cannot read env_file "+l.dir+"/vega.env\n" {
+		t.Errorf("%q", got)
 	}
 }

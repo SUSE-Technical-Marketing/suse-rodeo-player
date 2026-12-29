@@ -64,7 +64,7 @@ func main() {
 	case "test":
 		err = test(args)
 	case "agent":
-		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), args, os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.LookupEnv, args, os.Stdout, os.Stderr))
 	case "version", "--version":
 		fmt.Println(versionText())
 	case "help", "-h", "--help":

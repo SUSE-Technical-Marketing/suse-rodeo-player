@@ -20,7 +20,7 @@ import (
 // The test program stands in for the player when a script calls `agent`.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "agent" {
-		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.Args[2:], os.Stdout, os.Stderr))
+		os.Exit(vars.Agent(os.Getenv(vars.EnvFile), os.Getenv(vars.EnvMachine), os.LookupEnv, os.Args[2:], os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }
@@ -236,9 +236,9 @@ func TestWhatAScriptGets(t *testing.T) {
 	}
 	want := map[string]string{
 		"PATH": l.dir + "/state/bin:" + systemPath, "HOME": l.dir + "/home", "KUBECONFIG": "/kc", "LANG": "C.UTF-8",
-		vars.EnvFile: l.dir + "/state/vars.json", vars.EnvMachine: "kvm-host", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
+		vars.EnvFile: l.dir + "/state/vars.json", vars.EnvMachine: "kvm-host", "_SANDBOX_ID": "box", "RODEO_PLAYER_FAILED": l.dir + "/state/failed",
 	}
-	for _, own := range []string{"PWD", "SHLVL", "_"} { // bash's
+	for _, own := range []string{"PWD", "OLDPWD", "SHLVL", "_"} { // bash's
 		delete(env, own)
 	}
 	if !maps.Equal(env, want) {
