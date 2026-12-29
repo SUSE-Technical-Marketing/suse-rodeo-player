@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, nextTick, ref, shallowReactive, watch } from "vue";
 import type { LabTab } from "@/api/types";
+import { tabToShow } from "@/lib/tabs";
 import { useEditors } from "./editors";
 import { useGuide } from "./guide";
 import { useLab } from "./lab";
@@ -35,7 +36,7 @@ export const useTabs = defineStore("tabs", () => {
   const frames = new Map<string, HTMLIFrameElement>();
   const terminals = new Map<string, TerminalHandle>();
 
-  watch(tabs, (list) => (activeIndex.value = Math.max(0, Math.min(activeIndex.value, list.length - 1))));
+  watch(tabs, (list, before) => (activeIndex.value = tabToShow(list, before[activeIndex.value])));
   /** The terminal the student used last. */
   let lastTerminal = "";
   watch(active, (tab) => {
