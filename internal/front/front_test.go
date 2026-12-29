@@ -154,6 +154,7 @@ func TestFront(t *testing.T) {
 		"https://" + lab + "/files/tree":      "student " + lab + "/files/tree",
 		"https://" + lab + "/terminal/x":      "player " + lab + "/terminal/x",
 		"https://r." + lab + "/v1":            "site r." + lab + "/v1",
+		"https://r." + lab + ":8443/v1":       "site r." + lab + ":8443/v1", // sites make links from this
 		"https://r." + lab + "/files/x":       "site r." + lab + "/files/x",
 		"https://r." + lab + "/.rodeo/auth":   "player r." + lab + "/.rodeo/auth",
 		"https://" + lab + "/enter?t=x":       "player " + lab + "/enter",
@@ -204,6 +205,7 @@ func TestFront(t *testing.T) {
 		t.Fatal(err)
 	}
 	given := "given-" + lab
+	cfg.Front.PublicPort = 8443
 	cfg.PublicName, cfg.Sites = given, map[string]config.Site{"443": {Host: "r." + given, Upstream: site.URL}}
 	cfg.Front.Certificate, cfg.Front.Key, _ = certificate(t, given)
 	if err := Start(cfg); err == nil || !strings.Contains(err.Error(), "r."+given) {
@@ -217,6 +219,9 @@ func TestFront(t *testing.T) {
 		if status, body, _ := get("https://"+name+"/", in...); status != 200 {
 			t.Errorf("%s with the certificate given: %d %s", name, status, body)
 		}
+	}
+	if _, _, h := get("https://r."+given+"/", in...); !slices.Contains(h.Values("Content-Security-Policy"), "frame-ancestors https://"+given+":8443") {
+		t.Error("the player on its own port cannot show the site:", h)
 	}
 
 	cfg.AuthFile = ""

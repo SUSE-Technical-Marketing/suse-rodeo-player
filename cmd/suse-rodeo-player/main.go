@@ -123,7 +123,7 @@ func openFront(args []string) error {
 	if err := front.Start(cfg); err != nil {
 		return err
 	}
-	fmt.Printf("the lab is at https://%s, listening on %s\n", cfg.PublicName, cfg.Front.Listen)
+	fmt.Printf("the lab is at %s, listening on %s\n", cfg.Origin(cfg.PublicName), cfg.Front.Listen)
 	select {}
 }
 

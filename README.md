@@ -95,7 +95,7 @@ unknown key is an error, so a change here needs a release of both.
 | `sites` | none | the lab's own websites: a tab's port, `<machine>:<port>` or `<site>.<machine>:<port>`, to `host` (its public name) and `upstream` (`http(s)://address[:port]` on the lab network) |
 | `tab_urls` | none | the same keys, to addresses that students reach without the front door |
 | `auth_file` | no login | the login: see below. `front` needs it |
-| `front` | | `listen` (`:443`), `certificate` and `key` (PEM files for all the names; without them it signs its own), `data_dir` (`/var/lib/rodeo-player-front`), `student_port` (`7682`) |
+| `front` | | `listen` (`:443`), `public_port` (`443`: the port in the addresses students open; set it too when `listen` has another), `certificate` and `key` (PEM files for all the names; without them it signs its own), `data_dir` (`/var/lib/rodeo-player-front`), `student_port` (`7682`) |
 | `terminal_url`, `files_url` | `/terminal`, `/files` | the two parts of `student`; empty for a lab without them |
 | `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on, and `<site>.<machine>:<port>`. A site needs none: its upstream is probed, unless this has `""` for it |
 | `track` | `true` | `false` for a lab without chapters |
@@ -105,7 +105,8 @@ unknown key is an error, so a change here needs a release of both.
 | `credentials_file` | none | `[{"label", "user", "password"}]` for the products |
 
 `auth_file` is `{"secret": 64 hexadecimal digits, "token": text}`. The student's
-link is `https://<public_name>/enter?t=<token>`. `internal/auth` explains the
+link is `https://<public_name>/enter?t=<token>`, with `public_port` after the name when
+that is not 443. `internal/auth` explains the
 sign-in.
 
 ## The front door

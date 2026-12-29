@@ -177,8 +177,8 @@ func siteRoutes(cfg *config.Config, s config.Site) ([]object, error) {
 		site["transport"] = object{"protocol": "http", "tls": object{"insecure_skip_verify": true}}
 	}
 	site["headers"] = object{
-		// The browser's: Rancher and Harvester make links to themselves from it.
-		"request": object{"set": object{"Host": []string{"{http.request.host}"}}},
+		// The browser's, with the port: Rancher and Harvester make links to themselves from it.
+		"request": object{"set": object{"Host": []string{"{http.request.hostport}"}}},
 		// Products refuse to be shown in a frame in two ways. Neither is any use
 		// here, where the player is what frames them.
 		"response": object{
@@ -191,7 +191,7 @@ func siteRoutes(cfg *config.Config, s config.Site) ([]object, error) {
 	// In its place, and a policy of its own: the player and no other site.
 	framing := object{"handler": "headers", "response": object{
 		"deferred": true,
-		"add":      object{"Content-Security-Policy": []string{"frame-ancestors https://" + cfg.PublicName}},
+		"add":      object{"Content-Security-Policy": []string{"frame-ancestors " + cfg.Origin(cfg.PublicName)}},
 	}}
 	return []object{
 		signedInExcept(cfg, "/.rodeo/auth"),

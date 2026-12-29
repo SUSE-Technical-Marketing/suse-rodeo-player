@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
 // Front is how the lab's front door listens, and with which certificate.
 type Front struct {
 	Listen string `json:"listen"`
+	// PublicPort is the port in the addresses that students open. Behind a proxy
+	// or a port forward that is not the one in Listen.
+	PublicPort int `json:"public_port"`
 	// Certificate and Key are PEM files for all of the lab's names. Without
 	// them the front door signs its own, with an authority it keeps in DataDir.
 	Certificate string `json:"certificate"`
@@ -30,6 +34,15 @@ var (
 	publicName = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$`)
 )
 
+// Origin is how a browser gets to one of the lab's names: https://name, and the
+// port when it is not the usual one.
+func (c *Config) Origin(name string) string {
+	if c.Front.PublicPort == 0 || c.Front.PublicPort == 443 {
+		return "https://" + name
+	}
+	return "https://" + name + ":" + strconv.Itoa(c.Front.PublicPort)
+}
+
 // UpstreamURL is the parsed upstream.
 func (s Site) UpstreamURL() (*url.URL, error) {
 	u, err := url.Parse(s.Upstream)
@@ -48,6 +61,8 @@ func (c *Config) validateSites() error {
 		return fmt.Errorf("public_name: %q is not a host name in small letters", c.PublicName)
 	case (c.Front.Certificate == "") != (c.Front.Key == ""):
 		return errors.New("front: certificate and key go together")
+	case c.Front.PublicPort < 1 || c.Front.PublicPort > 65535:
+		return fmt.Errorf("front: public_port: %d is not a port", c.Front.PublicPort)
 	}
 	upstreams := map[string]string{}
 	for key, s := range c.Sites {

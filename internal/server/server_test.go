@@ -482,6 +482,19 @@ func TestTheHopToAProduct(t *testing.T) {
 	}
 }
 
+func TestTheHopOnAnotherPort(t *testing.T) {
+	l := newLab(t, func(dir string, c *config.Config) {
+		withLogin(dir, c)
+		c.Front.PublicPort = 8443
+	})
+	const port = ":8443"
+	player := l.cookie(l.ask(playerName+port, "/enter?t="+token, ""))
+	hop := l.location(l.ask(hvName+port, "/_auth", "", "X-Forwarded-Uri", "/x"), playerName+port, "/auth/hop")
+	back := l.location(l.ask(playerName+port, "/auth/hop?"+hop.Encode(), player), hvName+port, "/.rodeo/auth")
+	hv := l.cookie(l.wantStatus(302, l.ask(hvName+port, "/.rodeo/auth?"+back.Encode(), "")))
+	l.wantStatus(200, l.ask(hvName+port, "/_auth", hv))
+}
+
 func TestTooManyWrongLinks(t *testing.T) {
 	l := newLab(t, withLogin)
 	for range 20 {

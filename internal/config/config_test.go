@@ -24,6 +24,7 @@ func TestParse(t *testing.T) {
 		`{"track_dir": "t", "state_dir": "s", "auth_file": "auth.json"}`:                                                                                              "public_name",
 		`{"track_dir": "t", "state_dir": "s", "public_name": "A.example"}`:                                                                                            "small letters",
 		`{"track_dir": "t", "state_dir": "s", "front": {"key": "k"}}`:                                                                                                 "go together",
+		`{"track_dir": "t", "state_dir": "s", "front": {"public_port": 0}}`:                                                                                           "public_port",
 		`{"track_dir": "t", "state_dir": "s", "sites": {"443": {"host": "b", "upstream": "http://x"}}}`:                                                               "public_name",
 		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"rancher": {"host": "b", "upstream": "http://x"}}}`:                                       "<machine>:<port>",
 		`{"track_dir": "t", "state_dir": "s", "public_name": "a", "sites": {"443": {"host": "a", "upstream": "http://x"}}}`:                                           "own name",
@@ -85,6 +86,18 @@ func TestSites(t *testing.T) {
 	} {
 		if got[0] != got[1] {
 			t.Errorf("got %q, want %q", got[0], got[1])
+		}
+	}
+}
+
+func TestOrigin(t *testing.T) {
+	for front, want := range map[string]string{``: "https://r.example", `"public_port": 443`: "https://r.example", `"public_port": 8443`: "https://r.example:8443"} {
+		c, err := parse(strings.NewReader(`{"track_dir": "t", "state_dir": "s", "public_name": "example", "front": {` + front + `}, "sites": {"443": {"host": "r.example", "upstream": "http://x"}}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Origin("r.example"); got != want || c.TabURL("", "443") != want+"/" {
+			t.Errorf("%s: %s, and a tab at %s", front, got, c.TabURL("", "443"))
 		}
 	}
 }

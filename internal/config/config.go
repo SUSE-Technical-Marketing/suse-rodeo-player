@@ -111,7 +111,7 @@ func defaults() Config {
 		CheckTimeout: DefaultCheckTimeout,
 		TerminalURL:  "/terminal",
 		FilesURL:     "/files",
-		Front:        Front{Listen: ":443", DataDir: "/var/lib/rodeo-player-front", StudentPort: 7682},
+		Front:        Front{Listen: ":443", PublicPort: 443, DataDir: "/var/lib/rodeo-player-front", StudentPort: 7682},
 		Track:        true,
 	}
 }
@@ -247,7 +247,7 @@ func (c *Config) TabURL(hostname, port string) string {
 		port = hostname + ":" + port
 	}
 	if s, ok := c.Sites[port]; ok {
-		return "https://" + s.Host + "/"
+		return c.Origin(s.Host) + "/"
 	}
 	return c.TabURLs[port]
 }

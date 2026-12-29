@@ -21,14 +21,15 @@ var (
 
 // access is the lab's lock. Package auth explains the sign-in and the hop.
 type access struct {
-	auth     *auth.Auth        // nil: no login
+	auth     *auth.Auth // nil: no login
+	origin   func(name string) string
 	player   string            // the player's public name
 	sites    map[string]string // the sites' public names, by their keys
 	failures *auth.Limiter
 }
 
 func newAccess(cfg *config.Config) (*access, error) {
-	a := &access{player: cfg.PublicName, sites: map[string]string{}, failures: auth.NewLimiter(20, 10*time.Minute, 10_000)}
+	a := &access{origin: cfg.Origin, player: cfg.PublicName, sites: map[string]string{}, failures: auth.NewLimiter(20, 10*time.Minute, 10_000)}
 	for key, site := range cfg.Sites {
 		a.sites[key] = site.Host
 	}
@@ -127,7 +128,7 @@ func (a *access) handle(w http.ResponseWriter, r *http.Request) bool {
 			send(w, http.StatusOK, "text/plain", []byte("ok"))
 		case site != "":
 			back := url.Values{"to": {site}, "r": {safeReturn(r.Header.Get("X-Forwarded-Uri"))}}
-			a.redirect(w, "https://"+player+"/auth/hop?"+back.Encode(), "")
+			a.redirect(w, a.origin(player)+"/auth/hop?"+back.Encode(), "")
 		default:
 			locked(w)
 		}
@@ -138,7 +139,7 @@ func (a *access) handle(w http.ResponseWriter, r *http.Request) bool {
 			break
 		}
 		back := url.Values{"ticket": {a.auth.NewTicket(target, time.Now())}, "r": {safeReturn(query.Get("r"))}}
-		a.redirect(w, "https://"+target+"/.rodeo/auth?"+back.Encode(), "")
+		a.redirect(w, a.origin(target)+"/.rodeo/auth?"+back.Encode(), "")
 	case path == "/.rodeo/auth" && site != "":
 		if !a.auth.TicketOK(host, query.Get("ticket"), time.Now()) {
 			locked(w)
