@@ -37,19 +37,20 @@ test("track markup renders: variables, callouts, images and the track's own styl
 });
 
 test("the track's own style stays in the track's text", async ({ page }) => {
-  const font = (part: Locator) => part.first().evaluate((n) => getComputedStyle(n).fontFamily);
+  // It asks again: the terminal replaces its lines while it draws them.
+  const font = (part: Locator, want: RegExp) => expect(part.first()).toHaveCSS("font-family", want);
   const mark = step(page, "Leave a mark");
   await goToStep(page, "Leave a mark");
-  expect(await font(mark.locator(".content p"))).toBe("SUSE, sans-serif");
-  await expect(mark.locator("pre > code")).toHaveCSS("font-family", '"SUSE Mono", monospace');
+  await font(mark.locator(".content p"), /^SUSE, sans-serif$/);
+  await font(mark.locator("pre > code"), /^"SUSE Mono", monospace$/);
   expect(await page.evaluate(async () => (await document.fonts.load('14px "SUSE Mono"')).length)).toBe(1);
 
   await run(page, "echo plain");
-  expect(await font(screen(page).locator("span"))).toContain("ui-monospace");
+  await font(screen(page).locator("span"), /ui-monospace/);
   await page.getByRole("tab", { name: "Editor" }).click();
   await page.locator(".tree").getByRole("button", { name: "notes.txt", exact: true }).click();
-  expect(await font(page.locator(".cm-line"))).toContain("ui-monospace");
-  expect(await font(page.getByRole("tab", { name: "Editor" }))).toContain("system-ui");
+  await font(page.locator(".cm-line"), /ui-monospace/);
+  await font(page.getByRole("tab", { name: "Editor" }), /system-ui/);
 });
 
 test("a track's stylesheets from elsewhere are not asked for", async ({ page }) => {
