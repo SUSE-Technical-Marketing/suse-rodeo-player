@@ -15,6 +15,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 
@@ -173,19 +174,24 @@ func siteRoutes(cfg *config.Config, s config.Site) ([]object, error) {
 		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
 	}
 	site := proxy(net.JoinHostPort(u.Hostname(), port))
+	request, answer := asItself(cfg, s, u.Scheme)
 	if u.Scheme == "https" { // the products sign their own certificates
-		site["transport"] = object{"protocol": "http", "tls": object{"insecure_skip_verify": true}}
+		tls := object{"insecure_skip_verify": true}
+		if s.UpstreamHost != "" {
+			tls["server_name"] = s.UpstreamHost
+		}
+		site["transport"] = object{"protocol": "http", "tls": tls}
 	}
+	answer["Content-Security-Policy"] = []object{{
+		"search_regexp": `(?i)(^|[;,])\s*frame-ancestors[^;,]*`, "replace": "$1",
+	}}
 	site["headers"] = object{
-		// The browser's, with the port: Rancher and Harvester make links to themselves from it.
-		"request": object{"set": object{"Host": []string{"{http.request.hostport}"}}},
+		"request": request,
 		// Products refuse to be shown in a frame in two ways. Neither is any use
 		// here, where the player is what frames them.
 		"response": object{
-			"delete": []string{"X-Frame-Options"},
-			"replace": object{"Content-Security-Policy": []object{{
-				"search_regexp": `(?i)(^|[;,])\s*frame-ancestors[^;,]*`, "replace": "$1",
-			}}},
+			"delete":  []string{"X-Frame-Options"},
+			"replace": answer,
 		},
 	}
 	// In its place, and a policy of its own: the player and no other site.
@@ -202,4 +208,23 @@ func siteRoutes(cfg *config.Config, s config.Site) ([]object, error) {
 		},
 		{"handle": []object{framing, site}},
 	}, nil
+}
+
+// asItself is what changes in a request, and in the headers of its answer, for
+// the site to be on its own name. Mostly that is the public one, with the port:
+// Rancher and Harvester make links to themselves from it.
+func asItself(cfg *config.Config, s config.Site, scheme string) (request, answer object) {
+	if s.UpstreamHost == "" {
+		return object{"set": object{"Host": []string{"{http.request.hostport}"}}}, object{}
+	}
+	public := cfg.Origin(s.Host)
+	inside := []object{{"search_regexp": "^" + regexp.QuoteMeta(public) + "(/|$)", "replace": scheme + "://" + s.UpstreamHost + "$1"}}
+	return object{
+		"set":     object{"Host": []string{s.UpstreamHost}},
+		"replace": object{"Origin": inside, "Referer": inside}, // sites refuse a form from elsewhere
+	}, object{
+		"Location": []object{{"search_regexp": `^(?i:https?://` + regexp.QuoteMeta(s.UpstreamHost) + `)(?::\d+)?([/?#]|$)`, "replace": public + "$1"}},
+		// A browser refuses a cookie for another domain than it is on.
+		"Set-Cookie": []object{{"search_regexp": `(?i);\s*domain=[^;]*`, "replace": ""}},
+	}
 }
