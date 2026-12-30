@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/files"
 )
 
 // The page loads nothing from other sites but the products in its tabs and the
@@ -53,6 +54,7 @@ type server struct {
 	access *access
 	page   fs.FS
 	index  []byte
+	files  *files.Files // root's
 }
 
 // New returns the player for this configuration, and starts the track's own
@@ -80,7 +82,11 @@ func newServer(cfg *config.Config, page fs.FS) (*server, error) {
 		return nil, err
 	}
 	index = bytes.ReplaceAll(index, []byte("{{TITLE}}"), []byte(html.EscapeString(cfg.Title)))
-	return &server{p, a, page, index}, nil
+	sockets, err := os.MkdirTemp("", "rodeo-player-")
+	if err != nil {
+		return nil, err
+	}
+	return &server{p, a, page, index, files.AsRoot("ssh", sockets, cfg.Home, filepath.Join(cfg.StateDir, "files"))}, nil
 }
 
 // Listen opens the address, which must be on loopback: the front door is the
@@ -94,6 +100,10 @@ func Listen(host string, port int) (net.Listener, error) {
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.access.handle(w, r) {
+		return
+	}
+	if what, ok := strings.CutPrefix(r.URL.Path, filesPath+"/"); ok {
+		files.Serve(s.files, w, r, "/"+what, s.editorFolder)
 		return
 	}
 	switch r.Method {
@@ -121,6 +131,8 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusOK, map[string]any{"credentials": s.credentials()})
 	case strings.HasPrefix(p, "/api/chapter/"):
 		s.getChapter(w, strings.TrimPrefix(p, "/api/chapter/"))
+	case p == terminalPath:
+		s.terminal(w, r)
 	case p == troubleshootPath || strings.HasPrefix(p, troubleshootPath+"/"):
 		s.troubleshoot(w, r, strings.TrimPrefix(strings.TrimPrefix(p, troubleshootPath), "/"))
 	case strings.HasPrefix(p, "/static/"):

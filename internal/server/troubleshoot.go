@@ -3,14 +3,12 @@ package server
 import (
 	"math"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/runner"
-	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/terminal"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
 )
 
@@ -46,7 +44,12 @@ func (s *server) troubleshoot(w http.ResponseWriter, r *http.Request, what strin
 	case what == "":
 		reply(w, http.StatusOK, s.troubleshooting())
 	case what == "terminal":
-		s.rootShell(w, r)
+		name := r.URL.Query().Get("machine")
+		if !s.cfg.Local(name) && s.cfg.Machines[name].Scripts == "" {
+			fail(w, http.StatusNotFound, "no such machine")
+			return
+		}
+		s.rootShell(w, r, name, "")
 	case isLog:
 		for _, l := range s.runner.Logs() {
 			if v := viewOf(l); v.ID == id {
@@ -94,20 +97,4 @@ func viewOf(l *runner.Log) logView {
 	v.Running = script == nil && err == nil
 	v.Seconds = math.Round(took.Seconds()*10) / 10
 	return v
-}
-
-// rootShell is a shell as the scripts have it: root here, and with root's key on
-// the other machines.
-func (s *server) rootShell(w http.ResponseWriter, r *http.Request) {
-	name, address := r.URL.Query().Get("machine"), ""
-	if !s.cfg.Local(name) {
-		if address = s.cfg.Machines[name].Scripts; address == "" {
-			fail(w, http.StatusNotFound, "no such machine")
-			return
-		}
-	}
-	terminal.Serve(w, r, terminal.Shell{
-		SSH: "ssh", Dir: filepath.Join(s.cfg.StateDir, "shell"), Address: address,
-		Home: s.cfg.Home, Env: []string{"KUBECONFIG=" + s.cfg.Kubeconfig},
-	})
 }

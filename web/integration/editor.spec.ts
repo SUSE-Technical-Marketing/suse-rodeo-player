@@ -49,9 +49,9 @@ test("terminal and editor see each other's work at once", async ({ page }) => {
   await expect.poll(() => read(`${HOME}/project/copy`)).toBe("one\ntwo");
 });
 
-test("a file the student may not read stays closed", async ({ page }) => {
+test("the editor is root's, like the terminals, and leaves a file its owner", async ({ page }) => {
   await enterLab(page);
   await openTab(page, "Editor");
   await openFile(page, "Editor", "secret");
-  await expect(page.getByText("secret cannot be opened: the lab account may not open it.")).toBeVisible();
+  await expect(editor(page, "Editor").locator(".cm-content")).toHaveText(/root's/);
 });

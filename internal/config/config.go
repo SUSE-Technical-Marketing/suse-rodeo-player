@@ -73,7 +73,10 @@ type Config struct {
 	TrackScripts bool `json:"track_scripts"`
 	// Troubleshoot gives whoever has the lab link root shells on all machines and
 	// the output of all scripts, passwords and all.
-	Troubleshoot    bool     `json:"troubleshoot"`
+	Troubleshoot bool `json:"troubleshoot"`
+	// RootTabs has terminal and editor tabs work as root, like on Instruqt, and a
+	// terminal start the command that its tab has. Without it both are the student's.
+	RootTabs        bool     `json:"root_tabs"`
 	GuideURL        string   `json:"guide_url"`
 	CredentialsFile string   `json:"credentials_file"`
 	LabTabs         []LabTab `json:"lab_tabs"`
@@ -101,6 +104,7 @@ type LabTab struct {
 	Port     *int   `json:"port"`
 	Hostname string `json:"hostname"`
 	Path     string `json:"path"`
+	Cmd      string `json:"cmd"` // of a terminal: see track.Tab
 }
 
 func defaults() Config {
@@ -115,7 +119,7 @@ func defaults() Config {
 		TerminalURL:  "/terminal",
 		FilesURL:     "/files",
 		Front:        Front{Listen: ":443", PublicPort: 443, DataDir: "/var/lib/rodeo-player-front", StudentPort: 7682},
-		Track:        true,
+		Track:        true, RootTabs: true,
 	}
 }
 
@@ -216,6 +220,7 @@ func (c *Config) CheckTab(kind, hostname string) error {
 	switch {
 	case !known:
 		return c.unknown(hostname)
+	case (kind == "terminal" || kind == "code") && c.RootTabs && m.Scripts != "":
 	case (kind == "terminal" || kind == "code") && m.Student == "":
 		return fmt.Errorf("machine %q has no address for the student", hostname)
 	}

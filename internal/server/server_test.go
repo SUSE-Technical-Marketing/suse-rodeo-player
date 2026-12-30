@@ -369,23 +369,29 @@ func TestTroubleshooting(t *testing.T) {
 	for _, path := range []string{"/log/1-setup-kvm-host", "/terminal?machine=looks-only", "/terminal?machine=root@elsewhere", "/x"} {
 		see(path, 404)
 	}
-	// A root shell, but not for a page of another site.
+	l.shell("/api/troubleshoot/terminal?machine=kvm-host", cookie, "echo \"at $((40 + 2)) $HOME\"; exit\n", "at 42 "+l.dir)
+}
+
+// shell opens a terminal, not for a page of another site, and sees whether it
+// says something after some typing.
+func (l *lab) shell(path, cookie, types, want string) {
+	l.t.Helper()
 	s := httptest.NewServer(l)
 	defer s.Close()
 	dial := func(origin string) (*websocket.Conn, *http.Response, error) {
 		h := http.Header{"Cookie": {cookie}, "X-Forwarded-Host": {playerName}, "Origin": {origin}}
-		return websocket.Dial(context.Background(), s.URL+"/api/troubleshoot/terminal?machine=kvm-host", &websocket.DialOptions{HTTPHeader: h})
+		return websocket.Dial(context.Background(), s.URL+path, &websocket.DialOptions{HTTPHeader: h})
 	}
 	if _, r, err := dial("https://hv.lab.example"); err == nil || r.StatusCode != http.StatusForbidden {
-		t.Error("another site gets a root shell", err)
+		l.t.Error("another site gets a root shell", err)
 	}
 	conn, _, err := dial(s.URL)
 	if err != nil {
-		t.Fatal(err)
+		l.t.Fatal(err)
 	}
 	defer conn.CloseNow() //nolint:errcheck // the end of the test
-	if err := conn.Write(context.Background(), websocket.MessageBinary, []byte("echo \"at $((40 + 2)) $HOME\"; exit\n")); err != nil {
-		t.Fatal(err)
+	if err := conn.Write(context.Background(), websocket.MessageBinary, []byte(types)); err != nil {
+		l.t.Fatal(err)
 	}
 	var out strings.Builder
 	for {
@@ -395,9 +401,51 @@ func TestTroubleshooting(t *testing.T) {
 		}
 		out.Write(data)
 	}
-	if !strings.Contains(out.String(), "at 42 "+l.dir) {
-		t.Error(out.String())
+	if !strings.Contains(out.String(), want) {
+		l.t.Error(out.String())
 	}
+}
+
+func TestRootTabs(t *testing.T) {
+	l := newLab(t, func(dir string, c *config.Config) {
+		withLogin(dir, c)
+		c.RootTabs = true
+		c.Machines = map[string]config.Machine{"vega": {Scripts: "root@vega.lab"}}
+		c.LabTabs = []config.LabTab{{Type: "terminal", Cmd: "echo \"at $((40 + 2)) $HOME\""}}
+	})
+	l.wantStatus(401, l.get("/api/terminal"))
+	cookie := l.do("GET", "/enter?t="+token, "", "X-Forwarded-Host", playerName).Header().Get("Set-Cookie")
+	see := func(query string) {
+		t.Helper()
+		l.wantStatus(404, l.do("GET", "/api/terminal"+query, "", "Cookie", cookie))
+	}
+	// Only what a tab has.
+	for _, query := range []string{"?machine=vega", "?cmd=id", "?cmd=su+-+student", "?machine=nowhere"} {
+		see(query)
+	}
+	l.shell(l.tabs(0)[1].URL, cookie, "echo \"at $((40 + 2)) $HOME\"; exit\n", "at 42 "+l.dir)
+	l.shell(l.tabs(len(l.runner.Chapters))[0].URL, cookie, "", "at 42 "+l.dir)
+	// The editor, which may also save.
+	write(t, l.dir+"/app/x", "one")
+	edit := func(status int, method, what, body string) map[string]any {
+		t.Helper()
+		return l.wantStatus(status, l.do(method, "/api/files/"+what, body, "Cookie", cookie, "X-Rodeo-Player", "1")).json()
+	}
+	const folder = "?machine=kvm-host&root=~/app"
+	l.wantStatus(401, l.do("PUT", "/api/files/file"+folder+"&path=x", "{}", "X-Rodeo-Player", "1"))
+	l.wantStatus(403, l.do("GET", "/api/files/list"+folder, "", "Cookie", cookie))
+	edit(200, "GET", "list"+folder, "")
+	version := edit(200, "GET", "file"+folder+"&path=x", "")["version"]
+	edit(200, "PUT", "file"+folder+"&path=x", fmt.Sprintf(`{"text": "two", "version": "%s"}`, version))
+	if raw, _ := os.ReadFile(l.dir + "/app/x"); string(raw) != "two" {
+		t.Errorf("%q", raw)
+	}
+	for _, other := range []string{"?machine=kvm-host&root=/etc", "?machine=vega&root=~/app", "?machine=root@vega.lab&root=~/app", "?root=~/app"} {
+		edit(404, "GET", "list"+other, "")
+	}
+	l.cfg.RootTabs = false
+	see("")
+	edit(404, "GET", "list"+folder, "")
 }
 
 func TestALabWithoutChapters(t *testing.T) {
@@ -453,6 +501,18 @@ func TestTabAddresses(t *testing.T) {
 	for i, tab := range l.tabs(0) {
 		if tab.URL != want[i] {
 			t.Errorf("tab %d: %q, want %q", i, tab.URL, want[i])
+		}
+	}
+	// With root terminals: root's, unless root has no way in there.
+	l.cfg.RootTabs = true
+	l.cfg.Machines["vega"] = config.Machine{Scripts: "root@vega.lab"}
+	l.cfg.LabTabs = append(l.cfg.LabTabs, config.LabTab{Type: "terminal", Hostname: "vega"}, config.LabTab{Type: "terminal", Hostname: "vega", Cmd: "su - student"})
+	for i, want := range map[int]string{
+		7: "/api/terminal", 8: "/terminal?machine=sles%40192.168.122.9", 9: "/api/terminal?machine=kvm-host",
+		4: "/files?machine=sles%40192.168.122.9&root=%2Fsrv%2Fwww", 5: "/api/files?machine=&root=%2F", 16: "/api/terminal?machine=vega", 17: "/api/terminal?cmd=su+-+student&machine=vega",
+	} {
+		if got := l.tabs(0)[i].URL; got != want {
+			t.Errorf("tab %d: %q, want %q", i, got, want)
 		}
 	}
 	l.cfg.FilesURL = ""

@@ -149,7 +149,8 @@ func loadChapter(path string) (*Chapter, error) {
 		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind][]Script{},
 	}
 	for _, t := range meta.list("tabs") {
-		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path"), URL: t.text("url"), NewWindow: t.text("new_window") == "true"}
+		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path"), URL: t.text("url"), NewWindow: t.text("new_window") == "true",
+			Cmd: t.text("cmd")}
 		if port := t.text("port"); port != "" {
 			n, err := strconv.Atoi(port)
 			if err != nil {

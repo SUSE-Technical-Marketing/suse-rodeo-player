@@ -26,6 +26,8 @@ type Tab struct {
 	Path      string
 	URL       string // of any other site
 	NewWindow bool   // the site does not work inside the page
+	// Cmd is what a terminal starts instead of root's shell, such as "su - student".
+	Cmd string
 }
 
 // Machine is the name of the machine the tab is about.

@@ -309,7 +309,7 @@ func (p *player) labTabs(chapter int) []track.Tab {
 		if t.Type == "" {
 			t.Type = "service"
 		}
-		tabs[i] = track.Tab{Title: t.Title, Type: t.Type, Hostname: t.Hostname, Port: t.Port, Path: t.Path}
+		tabs[i] = track.Tab{Title: t.Title, Type: t.Type, Hostname: t.Hostname, Port: t.Port, Path: t.Path, Cmd: t.Cmd}
 	}
 	return tabs
 }
@@ -353,6 +353,8 @@ func withQuery(address, key, value string) string {
 func (p *player) tabURL(t track.Tab) string {
 	student := p.cfg.Machines[t.Hostname].Student // "" = the lab host
 	switch {
+	case t.Type == "terminal" && p.cfg.TerminalURL != "" && p.givesRoot(t.Hostname):
+		return rootURL(t)
 	case t.Type == "terminal" && p.cfg.TerminalURL != "" && student != "":
 		return withQuery(p.cfg.TerminalURL, "machine", student)
 	case t.Type == "terminal":
@@ -366,9 +368,9 @@ func (p *player) tabURL(t track.Tab) string {
 		}
 		return address
 	case t.Type == "code" && p.cfg.FilesURL != "":
-		path := t.Path
-		if path == "" {
-			path = "/"
+		path := editorPath(t)
+		if p.givesRoot(t.Hostname) {
+			return filesPath + "?" + url.Values{"machine": {t.Hostname}, "root": {path}}.Encode()
 		}
 		if folder, err := files.NewFolder(student, path); err == nil {
 			return p.cfg.FilesURL + "?" + folder.Query()

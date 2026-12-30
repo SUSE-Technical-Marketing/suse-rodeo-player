@@ -74,7 +74,7 @@ configure() { # what the installer writes, and more in chapter 1 for the other m
   printf '{"secret": "%s", "token": "%s"}' "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > "$OUT/auth.json"
   cp -r ../e2e/track "$OUT/track"
   local chapter=$OUT/track/01-arrive
-  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Rancher\n  type: browser\n  hostname: rancher\n- title: Vega\n  type: terminal\n  hostname: vega\n&|' \
+  sed -i '0,/^- title: Editor$/s||- title: Remote\n  type: code\n  hostname: vega\n  path: /srv/remote\n- title: Rancher\n  type: browser\n  hostname: rancher\n- title: Vega\n  type: terminal\n  hostname: vega\n&|; s|^- title: Terminal$|&\n  cmd: su - student|' \
     "$chapter/assignment.md"
   echo 'RANCHER_HOSTNAME=polaris' > /srv/lab.env
   # vega's setup is the second to run. Here the machines share a disk.

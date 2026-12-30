@@ -35,11 +35,13 @@ $include ~/.inputrc
 
 // shell is a login shell on a terminal of its own.
 type shell struct {
-	tty   *os.File
-	cmd   *exec.Cmd
-	ended atomic.Bool
-	gone  chan struct{} // closed when it has ended
-	hang  sync.Once
+	tty *os.File
+	cmd *exec.Cmd
+	// remote is whether it goes through ssh.
+	remote bool
+	ended  atomic.Bool
+	gone   chan struct{} // closed when it has ended
+	hang   sync.Once
 }
 
 // here is the command for a shell on this host.
@@ -52,22 +54,59 @@ func here(which Shell) *exec.Cmd {
 	if err := errors.Join(os.MkdirAll(which.Dir, 0o700), os.WriteFile(settings, []byte(inputrc), 0o600)); err != nil {
 		slog.Warn("no settings for the shell", "error", err)
 	}
-	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/bash", "INPUTRC="+settings, "HOME="+which.Home), which.Env...)
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/bash", "INPUTRC="+settings, "HOME="+which.Home)
 	return cmd
 }
 
-// remoteShell starts the account's own shell, with the same settings as here.
-const remoteShell = `
-d=${XDG_CACHE_HOME:-$HOME/.cache}/rodeo-player
-if mkdir -p "$d" && printf %s "$1" > "$d/inputrc"; then export INPUTRC="$d/inputrc"; fi 2> /dev/null
-exec "${SHELL:-/bin/bash}" -l
+// login starts the account's own shell, with the same settings as here, or the
+// command that is its second argument. Whoever root becomes with "su -" gets
+// them too, so root has them where everyone can read them.
+const login = `
+if [ "$(id -u)" = 0 ]; then d=/run/rodeo-player; else d=${XDG_CACHE_HOME:-$HOME/.cache}/rodeo-player; fi
+if (umask 022; mkdir -p "$d" && printf %s "$1" > "$d/inputrc"); then export INPUTRC="$d/inputrc"; fi 2> /dev/null
+case $2 in
+  "") exec "${SHELL:-/bin/bash}" -l ;;
+  "su - "*) set -- "$1" "su -w INPUTRC - ${2#su - }" ;;
+esac
+exec "${SHELL:-/bin/bash}" -lc "$2"
 `
 
+func loginArgs(root *Root) []string {
+	cmd := ""
+	if root != nil {
+		cmd = root.Cmd
+	}
+	return []string{"sh", "-c", login, "sh", inputrc, cmd}
+}
+
 // there is the command for a shell on another machine.
-func there(ssh, address string) *exec.Cmd {
-	argv := machine.SSH(ssh, address, machine.Quote("sh", "-c", remoteShell, "sh", inputrc), "-t", "-o", "LogLevel=ERROR", "-o", "ControlPath=none")
+func there(which Shell) *exec.Cmd {
+	argv := machine.SSH(which.SSH, which.Address, machine.Quote(loginArgs(which.Root)...), "-t", "-o", "LogLevel=ERROR", "-o", "ControlPath=none")
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // see machine.Valid
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
+	return cmd
+}
+
+// asRoot is the command for a shell of root's on this host. This service may be
+// locked down, with most of the host read-only, and its children with it. So
+// systemd starts the shell, as a session of its own, like a login on the console:
+// without PAM, SELinux does not let it become another user.
+func asRoot(which Shell) *exec.Cmd {
+	env := append([]string{"TERM=xterm-256color", "SHELL=/bin/bash", "HOME=" + which.Home}, which.Root.Env...)
+	args := loginArgs(which.Root)
+	if !machine.Locked() {
+		cmd := exec.Command(args[0], args[1:]...) //nolint:gosec // the track's author has root anyway
+		cmd.Dir, cmd.Env = which.Home, append(os.Environ(), env...)
+		return cmd
+	}
+	options := []string{"--pty", "--property=PAMName=login", "--working-directory=" + which.Home}
+	for _, e := range env {
+		options = append(options, "--setenv="+e)
+	}
+	args = machine.Outside(options, args...)
+	cmd := exec.Command(args[0], args[1:]...) //nolint:gosec // as above
+	// It would colour the background of its terminal, and change the title.
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SYSTEMD_TINT_BACKGROUND=0", "SYSTEMD_ADJUST_TERMINAL_TITLE=0")
 	return cmd
 }
 
@@ -118,7 +157,7 @@ func (s *shell) Write(p []byte) (int, error) { return s.tty.Write(p) }
 func (s *shell) lost() bool {
 	select {
 	case <-s.gone:
-		return s.cmd.Path != "/bin/bash" && s.cmd.ProcessState.ExitCode() == 255
+		return s.remote && s.cmd.ProcessState.ExitCode() == 255
 	case <-time.After(patience):
 		return false
 	}

@@ -1,7 +1,7 @@
 // Package terminal gives the page a shell over a websocket.
 //
-// One connection is one shell, on this host or, through ssh with the student's
-// own key, on another machine. It starts in the home there, and gets a hangup
+// One connection is one shell, on this host or, through ssh with the key of
+// whoever this process runs as, on another machine. It starts in the home there, and gets a hangup
 // when the connection ends. Binary messages are what the shell reads and
 // writes. Text messages come from the page only, as JSON: {"cols", "rows"} when
 // its size changes, and {"ack": n} for every n bytes it has shown. Without those
@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"sync"
 	"time"
@@ -50,11 +51,17 @@ func Handler(ssh, dir string) http.Handler {
 // Shell says which shell to serve. It has the rights of this process, or those
 // of its ssh key on another machine.
 type Shell struct {
-	SSH     string   // the ssh command
-	Dir     string   // a folder of this service's own
-	Address string   // the machine; "" = this host
-	Home    string   // on this host
-	Env     []string // more of the environment on this host
+	SSH     string // the ssh command
+	Dir     string // a folder of this service's own
+	Address string // the machine; "" = this host
+	Home    string // on this host
+	Root    *Root  // nil: a student's
+}
+
+// Root is a shell of root's.
+type Root struct {
+	Cmd string   // instead of that shell, "" = none
+	Env []string // more of the environment on this host
 }
 
 // Serve gives this request a shell.
@@ -68,9 +75,14 @@ func Serve(w http.ResponseWriter, r *http.Request, which Shell) {
 	}
 	defer conn.CloseNow() //nolint:errcheck // closed already, or gone
 	conn.SetReadLimit(maxInput)
-	command := here(which)
-	if which.Address != "" {
-		command = there(which.SSH, which.Address)
+	var command *exec.Cmd
+	switch {
+	case which.Address != "":
+		command = there(which)
+	case which.Root != nil:
+		command = asRoot(which)
+	default:
+		command = here(which)
 	}
 	s, err := start(command, dimension(query.Get("cols"), 80), dimension(query.Get("rows"), 24))
 	if err != nil {
@@ -78,6 +90,7 @@ func Serve(w http.ResponseWriter, r *http.Request, which Shell) {
 		_ = conn.Close(websocket.StatusInternalError, "the shell cannot start")
 		return
 	}
+	s.remote = which.Address != ""
 	(&session{conn: conn, shell: s, input: make(chan []byte, maxQueued), acked: make(chan struct{}, 1)}).run(r.Context())
 }
 
