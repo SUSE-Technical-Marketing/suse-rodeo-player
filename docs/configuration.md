@@ -27,7 +27,7 @@ unknown key is an error, so a change here needs a release of both.
 | `probes` | none | a tab's port, `terminal` or `editor` to an address that answers while it is up: `http(s)://`, or `tcp://host:port`. For another machine, `<machine>:terminal` and so on, and `<site>.<machine>:<port>`. A site needs none: its upstream is probed, unless this has `""` for it |
 | `track` | `true` | `false` for a lab without chapters |
 | `track_scripts` | `false` | `true` runs the track's own setup and cleanup. The setup starts with `serve`, so start that once, when all it needs is there |
-| `troubleshoot` | `false` | `true` adds a **Troubleshoot** button to the first screen and to a chapter's opening: root terminals on the lab host and on every machine with `scripts`, and what each script last said. **Whoever has the lab link then has root and can read the lab's passwords** |
+| `troubleshoot` | `false` | `true` adds a **Troubleshoot** button to the top bar: root terminals on the lab host and on every machine with `scripts`, and what each script last said. **Whoever has the lab link then has root and can read the lab's passwords** |
 | `root_tabs` | `true` | terminal and editor tabs are root's, on the lab host and on every machine with `scripts`, and a terminal starts what its tab has in `cmd`. `false` makes them all the student's and ignores `cmd`: for a lab that gives no root |
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`, `cmd`: the tabs where a chapter names none |
 | `guide_url` | | a web guide, for a lab without chapters |

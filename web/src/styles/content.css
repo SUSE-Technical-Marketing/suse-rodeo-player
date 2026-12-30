@@ -21,6 +21,10 @@
   border-radius: 4px; }
 .content pre { background: var(--sunk); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto;
   border-radius: var(--r-sm); margin: 0; line-height: 1.5; }
+.content pre.code-wrap, .content pre.code-wrap code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-line { display: block; position: relative; padding-left: 3.5ch; counter-increment: code-line; }
+.code-line::before { content: counter(code-line); position: absolute; left: 0; width: 2ch; text-align: right;
+  color: var(--ink-2); user-select: none; }
 /* Code blocks get the track format's wrapper (div.my-3, copy bar first) so the
    track's own .cred styles keep working; ours stay low specificity. */
 .my-3 { position: relative; margin: .8em 0; }

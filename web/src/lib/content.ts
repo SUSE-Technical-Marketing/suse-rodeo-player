@@ -51,16 +51,61 @@ function sanitize(html: string): DocumentFragment {
   return clean ?? document.createDocumentFragment();
 }
 
-function addCodeBar(pre: HTMLPreElement): void {
+/**
+ * What a code block's opening line asks for, as in ```bash,wrap,run. marked
+ * keeps that line as the class. A block without a language is known too: ```run.
+ */
+export function codeOptions(className: string): { copy: boolean; run: boolean; wrap: boolean; numbers: boolean } {
+  const words = /(?:^|\s)language-(\S+)/.exec(className)?.[1]?.split(",") ?? [];
+  return {
+    copy: !words.includes("nocopy"),
+    run: words.includes("run"),
+    wrap: words.includes("wrap"),
+    numbers: words.includes("line-numbers"),
+  };
+}
+
+/**
+ * Puts each line in an element of its own, which the style sheet numbers: so
+ * the numbers are not in the text. A variable's value stays in one piece.
+ */
+function splitLines(code: Element): void {
+  const lines: HTMLElement[] = [];
+  const next = () => {
+    const line = document.createElement("span");
+    line.className = "code-line";
+    lines.push(line);
+    return line;
+  };
+  let line = next();
+  for (const node of [...code.childNodes]) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      line.append(node);
+      continue;
+    }
+    for (const part of (node.textContent ?? "").split(/(?<=\n)/)) {
+      line.append(part);
+      if (part.endsWith("\n")) line = next();
+    }
+  }
+  if (!line.hasChildNodes()) lines.pop(); // the text ends with a new line
+  code.replaceChildren(...lines);
+}
+
+function dressCodeBlock(pre: HTMLPreElement): void {
+  const code = pre.querySelector("code");
+  const { copy, run, wrap: wrapped, numbers } = codeOptions(code?.className ?? "");
+  if (wrapped) pre.classList.add("code-wrap");
+  if (code && numbers) splitLines(code);
   // The track format's own wrapper (div.my-3, bar first): tracks style it.
   if (pre.parentElement?.classList.contains("my-3")) return;
   const wrap = document.createElement("div");
   wrap.className = "my-3";
-  wrap.innerHTML =
-    '<div class="copybar">' +
-    `<button type="button" class="copy" title="Copy to clipboard" aria-label="Copy to clipboard">${iconSvg("copy")}<span class="label">Copy</span></button>` +
-    `<button type="button" class="paste" title="Paste into the terminal tab (it does not press Enter)">${iconSvg("terminal")}<span class="label">Paste in terminal</span></button>` +
-    "</div>";
+  const copyButton =
+    `<button type="button" class="copy" title="Copy to clipboard" aria-label="Copy to clipboard">${iconSvg("copy")}<span class="label">Copy</span></button>`;
+  const runButton =
+    `<button type="button" class="paste" title="Paste into the terminal tab (it does not press Enter)">${iconSvg("terminal")}<span class="label">Paste in terminal</span></button>`;
+  if (copy || run) wrap.innerHTML = `<div class="copybar">${copy ? copyButton : ""}${run ? runButton : ""}</div>`;
   pre.replaceWith(wrap);
   wrap.append(pre);
 }
@@ -85,7 +130,7 @@ function markCallout(quote: HTMLQuoteElement): void {
 export function renderMarkdown(markdown: string): Rendered {
   const { html, css } = takeStyles(restoreVariables(marked.parse(markdown, { async: false }) as string));
   const doc = sanitize(html);
-  doc.querySelectorAll("pre").forEach(addCodeBar);
+  doc.querySelectorAll("pre").forEach(dressCodeBlock);
   doc.querySelectorAll("blockquote").forEach(markCallout);
   doc.querySelectorAll("img").forEach((img) => {
     img.loading = "lazy";

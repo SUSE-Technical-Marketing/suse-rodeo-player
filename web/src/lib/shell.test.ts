@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { Shell, type ShellState } from "./shell";
 
 class FakeSocket {
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static last: FakeSocket;
   readyState = 0;
@@ -101,8 +102,17 @@ test("closing it is not news", async () => {
 
 test("a very large paste goes in parts", () => {
   const { shell, socket } = start();
-  shell.type("too early");
   socket.open();
   shell.type("é".repeat(1024 * 1024));
   expect(socket.sent.slice(1).map((m) => m.length)).toEqual([1024 * 1024, 1024 * 1024]);
+});
+
+test("what is typed while it connects arrives, and in order", () => {
+  const { shell, socket } = start();
+  shell.type("ls");
+  shell.type("\r");
+  expect(socket.sent).toEqual([]);
+  socket.open();
+  shell.type("x");
+  expect(socket.sent.slice(1).map((b) => new TextDecoder().decode(b as Uint8Array))).toEqual(["ls", "\r", "x"]);
 });

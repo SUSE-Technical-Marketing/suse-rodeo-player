@@ -134,7 +134,7 @@ test("a failed chapter setup can be retried", async ({ page, lab }) => {
   await page.reload();
   await expect(cover).toContainText("The setup script exited with 1.");
   await expect(start).toBeDisabled();
-  await expect(cover.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
   lab.remove("break-setup");
   await cover.getByRole("button", { name: "Try the setup again" }).click();
   await start.click();
@@ -171,7 +171,7 @@ test.describe("a track with a setup of its own", () => {
     await expect(lobby).toContainText("The setup of this lab failed");
     await expect(lobby).toContainText("Setup of kvm-hostFailed");
     await expect(enter).toBeDisabled();
-    await expect(lobby.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
     expect(runs(lab.home)).toBe(1);
     lab.touch("solved");
     await page.getByRole("button", { name: "Try the setup again" }).click();
@@ -207,6 +207,17 @@ test.describe("a track with a setup of its own", () => {
       // The shell is still there.
       await page.getByRole("button", { name: "Troubleshoot" }).click();
       await expect(shell.locator(".xterm-rows")).toContainText("at 42");
+      // Also at work in a chapter, where the same button closes it again.
+      await page.getByRole("button", { name: "Troubleshoot" }).click();
+      await expect(panel).toBeHidden();
+      await page.getByRole("button", { name: "Enter lab" }).click();
+      await page.getByRole("button", { name: "Start mission" }).click();
+      await expect(page.locator("#primary")).toHaveText("Check my work");
+      await page.getByRole("button", { name: "Troubleshoot" }).click();
+      await expect(panel.getByRole("button", { name: /^Lab setup on kvm-host/ })).toBeVisible();
+      await page.getByRole("button", { name: "Troubleshoot" }).click();
+      await expect(panel).toBeHidden();
+      await expect(page.locator("#primary")).toBeEnabled();
     });
   });
 });

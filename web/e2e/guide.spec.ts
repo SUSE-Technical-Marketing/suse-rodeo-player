@@ -28,7 +28,7 @@ test("track markup renders: variables, callouts, images and the track's own styl
   const mark = step(page, "Leave a mark");
   await goToStep(page, "Leave a mark");
   await expect(mark.locator("p .rodeo-var")).toHaveText("p&ss<word>");
-  await expect(mark.locator("pre .rodeo-var")).toHaveText("p&ss<word>");
+  await expect(mark.locator("pre .rodeo-var")).toHaveText(["p&ss<word>", "p&ss<word>"]);
   await expect(mark.locator(".rodeo-var-missing")).toHaveText("NOBODY_SET_THIS not set");
   await expect(mark.locator(".brandmark")).toHaveCSS("letter-spacing", "3px");
   await expect(mark.getByAltText("A dot")).toHaveJSProperty("naturalWidth", 1);
@@ -86,6 +86,38 @@ test("code can be copied", async ({ page, context }) => {
   await step(page, "Say hello").getByRole("button", { name: "Copy to clipboard" }).click();
   await expect(step(page, "Say hello").locator(".copy")).toHaveText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('echo "hello"\necho "world"');
+});
+
+test("only a block marked run can be pasted, and nocopy takes the copy button away", async ({ page }) => {
+  await goToStep(page, "Say hello");
+  await expect(step(page, "Say hello").locator(".copybar button")).toHaveText(["Copy", "Paste in terminal"]);
+  await goToStep(page, "Leave a mark");
+  const block = (text: string) => step(page, "Leave a mark").locator(".my-3", { hasText: text });
+  await expect(block("login --password").locator("button")).toHaveText(["Copy"]);
+  await expect(block("Welcome back").locator("pre")).toBeVisible();
+  await expect(block("Welcome back").locator("button")).toHaveCount(0);
+});
+
+test("a block can wrap and have line numbers, which a copy does not have", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await goToStep(page, "Leave a mark");
+  const block = step(page, "Leave a mark").locator(".my-3", { hasText: "name: lab" });
+  const pre = block.locator("pre");
+  await expect(pre.locator(".code-line")).toHaveCount(3); // the empty one too, and none after the last
+  const sizes = await pre.locator(".code-line").evaluateAll((lines) => lines.map((l) => l.getBoundingClientRect().height));
+  expect(sizes[1]).toBe(sizes[0]);
+  expect(sizes[2]).toBeGreaterThan(sizes[0]! * 1.5);
+  expect(await pre.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+
+  const long = Array(5).fill("a line that is far too long for the guide").join(" ");
+  const text = `name: lab\n\npassword: p&ss<word> # ${long}`;
+  await block.getByRole("button", { name: "Copy to clipboard" }).click();
+  await expect(block.locator(".copy")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  // Selected by hand, and copied with the keyboard.
+  await pre.evaluate((e) => getSelection()!.selectAllChildren(e));
+  await page.keyboard.press("ControlOrMeta+c");
+  expect((await page.evaluate(() => navigator.clipboard.readText())).trim()).toBe(text);
 });
 
 test("code can be pasted into the terminal without running it", async ({ page }) => {
