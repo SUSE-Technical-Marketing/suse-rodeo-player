@@ -73,7 +73,7 @@ Also in the text:
 
 | `type` | Shows | Its settings |
 |---|---|---|
-| `terminal` | a shell | `hostname` |
+| `terminal` | a shell, as root unless `cmd` says otherwise | `hostname`, `cmd` |
 | `code` | an editor for one folder | `hostname`, `path` (`/...` or `~/...`) |
 | `service` | a website of the lab | `hostname`, `port`, `path` |
 | `website` | any website | `url`, `new_window` |
@@ -81,6 +81,25 @@ Also in the text:
 
 Every tab has a `title`. Without a `hostname` it is about the lab host.
 A chapter without tabs gets those of the lab's configuration.
+
+**Terminal and editor tabs** are root's, as on Instruqt. In a terminal tab, `cmd` starts something else, and the terminal ends with that.
+So this one is a student's:
+
+```yaml
+- title: Terminal
+  type: terminal
+  hostname: kvm-host
+  cmd: su - student
+```
+
+The account has to be there. The editor stays root's, and leaves a file its owner. A lab
+can keep root for itself: with `"root_tabs": false` in its
+[configuration](configuration.md) every terminal and editor is the student's, whatever
+`cmd` says.
+
+`~` in an editor's `path` is the home of whoever the editor works as: root, or the
+student with `"root_tabs": false`. Beside a student's terminal, give the editor the full
+path, such as `/home/student/website`.
 
 **A website or browser tab:** an address of Instruqt's,
 `https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
@@ -147,8 +166,7 @@ twice.
 The player runs in one place, the lab host, and reaches the lab's other machines
 with SSH. A track names a machine in two ways:
 
-- **A tab's `hostname`:** a terminal or editor tab opens there, with the student's
-  key. A service tab shows that machine's port.
+- **A tab's `hostname`:** a terminal or editor opens there, with root's key. A service tab shows that machine's port.
 - **A script's name:** `check-vega` runs on `vega`, as root, in root's home. As on
   Instruqt, the scripts of a kind run one after another, by the machine's name in
   alphabetical order. The first that fails is the last to run, except in a cleanup.

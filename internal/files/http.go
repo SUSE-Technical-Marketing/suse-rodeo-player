@@ -17,36 +17,42 @@ const header = "X-Rodeo-Player"
 
 const maxBody = 8 * maxFile // JSON escapes can make text several times longer
 
-// Handler is the service's HTTP API.
+// Handler is the service's HTTP API, for any folder that its account can open.
 func Handler(f *Files) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, err := answer(f, w, r)
-		status := http.StatusOK
-		if err != nil {
-			refusal := &Error{http.StatusInternalServerError, "internal error"}
-			errors.As(err, &refusal)
-			status, data = refusal.Status, map[string]string{"error": refusal.Message}
-		}
-		h := w.Header()
-		h.Set("Content-Type", "application/json")
-		h.Set("Cache-Control", "no-store")
-		h.Set("X-Content-Type-Options", "nosniff")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(data) // the browser may be gone
+		Serve(f, w, r, strings.TrimPrefix(r.URL.Path, Prefix), NewFolder)
 	})
 }
 
-func answer(f *Files, w http.ResponseWriter, r *http.Request) (any, error) {
+// Serve answers one request: what is /list or /file, and find gives the folder that
+// goes by the machine and root in it, or refuses.
+func Serve(f *Files, w http.ResponseWriter, r *http.Request, what string, find func(machine, root string) (Folder, error)) {
+	data, err := answer(f, w, r, what, find)
+	status := http.StatusOK
+	if err != nil {
+		refusal := &Error{http.StatusInternalServerError, "internal error"}
+		errors.As(err, &refusal)
+		status, data = refusal.Status, map[string]string{"error": refusal.Message}
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data) // the browser may be gone
+}
+
+func answer(f *Files, w http.ResponseWriter, r *http.Request, what string, find func(machine, root string) (Folder, error)) (any, error) {
 	if r.Header.Get(header) != "1" {
 		return nil, &Error{http.StatusForbidden, "missing player header"}
 	}
 	query := r.URL.Query()
-	folder, err := NewFolder(query.Get("machine"), query.Get("root"))
+	folder, err := find(query.Get("machine"), query.Get("root"))
 	if err != nil {
 		return nil, err
 	}
 	path := query.Get("path")
-	switch r.Method + " " + strings.TrimPrefix(r.URL.Path, Prefix) {
+	switch r.Method + " " + what {
 	case "GET /list":
 		return f.List(r.Context(), folder, path)
 	case "GET /file":

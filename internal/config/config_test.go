@@ -44,7 +44,7 @@ func TestParse(t *testing.T) {
 		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"env_file": "lab.env"}}}`:                                                                                                  "machines: a: env_file",
 		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"root": "x"}}}`:                                                                                                            "root",
 		`{"track_dir": "t", "state_dir": "s", "lab_tabs": [{"title": "T", "type": "terminal", "hostname": "vega"}]}`:                                                                        "only kvm-host",
-		`{"track_dir": "t", "state_dir": "s", "machines": {"vega": {"scripts": "x"}}, "lab_tabs": [{"type": "code", "hostname": "vega"}]}`:                                                  "no address for the student",
+		`{"track_dir": "t", "state_dir": "s", "root_tabs": false, "machines": {"vega": {"scripts": "x"}}, "lab_tabs": [{"type": "code", "hostname": "vega"}]}`:                              "no address for the student",
 	} {
 		if _, err := parse(strings.NewReader(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s gives %v", body, err)

@@ -1,13 +1,14 @@
 // Package files serves the editor tabs: list a folder, read a file, save it.
 //
-// It runs under the student's account, in one service with the terminal. The
-// player is root and stays out of this, so the editor opens exactly what the student can
-// open in the terminal, and nothing here needs to guard more than that. Keeping
-// paths under the tab's folder is tidiness, not a security boundary.
+// It runs in the player, for editor tabs that are root's, or under the student's
+// account in one service with the terminal. Either way the editor opens exactly what
+// the terminals can, and nothing here needs to guard more than that. Keeping paths
+// under the tab's folder is tidiness, not a security boundary.
 //
-// Every operation is a small shell script. On this host it runs directly, on
-// another machine through ssh with the student's own key, so a machine needs
-// nothing but a shell, GNU find and coreutils.
+// Every operation is a small shell script. On this host it runs directly, or
+// outside a service that is locked down. On another machine it goes through ssh with
+// the key of whoever this runs as, so a machine needs nothing but a shell, GNU find
+// and coreutils.
 //
 // A save names the version (SHA-256) it started from. When the file changed
 // since, the save is refused and the page asks the student.
@@ -22,6 +23,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -142,27 +144,67 @@ type Text struct {
 type Files struct {
 	ssh     string
 	sockets string // connections are kept a while: a new one per save would be slow
+	home    string // on this host, for root; "" = this process's own
+	work    string // where root's work on this host leaves its input and output
 }
 
 // New returns a Files that reaches other machines with the ssh command given,
 // and keeps its connections in the folder sockets.
-func New(ssh, sockets string) *Files { return &Files{ssh, sockets} }
+func New(ssh, sockets string) *Files { return &Files{ssh: ssh, sockets: sockets} }
+
+// AsRoot is New for root: on this host, whose root lives in home, nothing is
+// read-only for it. work is a folder that only root can open.
+func AsRoot(ssh, sockets, home, work string) *Files { return &Files{ssh, sockets, home, work} }
+
+// outside runs its arguments with a folder's files as input and output.
+const outside = `d=$1; shift; exec < "$d/in" > "$d/out" && exec "$@"`
+
+// escape runs argv on this host outside the lockdown of this service.
+func (f *Files) escape(ctx context.Context, argv []string, data []byte) ([]byte, error) {
+	if err := os.MkdirAll(f.work, 0o700); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(f.work, "file-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir) //nolint:errcheck // root's own folder
+	if err := os.WriteFile(dir+"/in", data, 0o600); err != nil {
+		return nil, err
+	}
+	argv = machine.Outside([]string{"--wait", "--setenv=HOME=" + f.home, fmt.Sprintf("--property=RuntimeMaxSec=%.0f", timeout.Seconds())},
+		append([]string{"sh", "-c", outside, "sh", dir}, argv...)...)
+	if _, err := exec.CommandContext(ctx, argv[0], argv[1:]...).Output(); err != nil { //nolint:gosec // our own scripts
+		return nil, err
+	}
+	return os.ReadFile(dir + "/out") //nolint:gosec // written just now
+}
+
+func direct(ctx context.Context, argv []string, data []byte) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // our own scripts; see machine.Valid
+	cmd.WaitDelay = time.Second
+	cmd.Stdin = bytes.NewReader(data)
+	return cmd.Output()
+}
 
 func (f *Files) run(ctx context.Context, folder Folder, path, script string, data []byte, args ...string) ([]byte, error) {
 	if strings.HasPrefix(path, "/") || strings.ContainsRune(path, 0) || slices.Contains(strings.Split(path, "/"), "..") {
 		return nil, &Error{http.StatusBadRequest, "bad path"}
 	}
 	argv := append([]string{"sh", "-c", script, "sh", folder.root, path}, args...)
-	if folder.machine != "" {
+	run := direct
+	switch {
+	case folder.machine == "" && f.home != "" && machine.Locked():
+		run = f.escape
+	case folder.machine == "" && f.home != "":
+		argv = append([]string{"env", "HOME=" + f.home}, argv...)
+	case folder.machine != "":
 		argv = machine.SSH(f.ssh, folder.machine, machine.Quote(argv...), "-T",
 			"-o", "ControlMaster=auto", "-o", "ControlPath="+f.sockets+"/%C", "-o", "ControlPersist=120")
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // our own scripts; see machine.Valid
-	cmd.WaitDelay = time.Second
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.Output()
+	out, err := run(ctx, argv, data)
 	var exit *exec.ExitError
 	switch {
 	case err == nil:

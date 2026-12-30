@@ -16,7 +16,7 @@ was rewritten in Go from its Python version.
 |---|---|
 | `front` | the front door: HTTPS for the lab's names, the login, and the lab's own websites. The only part on the network. Refuses to run as root |
 | `serve` | the page and its API, on loopback. Runs as root: a track's scripts need it |
-| `student --user student` | the terminal, and the files behind the editor tabs, on loopback port 7682. Gives up root for the student |
+| `student --user student` | the terminals and the files behind the editor tabs of a lab that gives no root, on loopback port 7682. Gives up root for the student |
 | `set` | gives the guide variables: a JSON object on standard input, so passwords stay out of the process list |
 | `cleanup` | runs the [track's own cleanup](docs/writing-a-track.md#what-a-tracks-scripts-can-use). For the installer, before it destroys the lab |
 | `test` | runs every chapter's setup, check, solve, check and cleanup. It solves the lab |
@@ -64,7 +64,7 @@ internal/front/         the front door: Caddy and its settings
 internal/server/        the page's API, lab health and the lock
 internal/auth/          cookies, tickets, and the limit on wrong links
 internal/files/         the editor tabs' files, here and over SSH
-internal/terminal/      the student's shells, over a websocket
+internal/terminal/      the shells in the page, over a websocket
 internal/account/       gives up root for the student
 internal/vars/          the guide's variables and the `agent` command
 web/                    the page (Vue 3); see web/README.md
