@@ -1,8 +1,8 @@
 // Package server is the player's HTTP side: the page, its API and the lab's lock.
 //
 // It listens on loopback, behind a front door that owns the public names. Moves
-// (enter, check, next, skip) can take minutes, so they run in the background and
-// the page asks for /api/state.
+// (prepare, enter, check, next, skip) can take minutes, so they run in the
+// background and the page asks for /api/state.
 package server
 
 import (
@@ -55,12 +55,14 @@ type server struct {
 	index  []byte
 }
 
-// New returns the player for this configuration. page holds the built page.
+// New returns the player for this configuration, and starts the track's own
+// setup when that did not run yet. page holds the built page.
 func New(cfg *config.Config, page fs.FS) (http.Handler, error) {
 	s, err := newServer(cfg, page)
 	if err != nil {
 		return nil, err
 	}
+	s.begin()
 	return s, nil
 }
 
@@ -119,6 +121,8 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusOK, map[string]any{"credentials": s.credentials()})
 	case strings.HasPrefix(p, "/api/chapter/"):
 		s.getChapter(w, strings.TrimPrefix(p, "/api/chapter/"))
+	case p == troubleshootPath || strings.HasPrefix(p, troubleshootPath+"/"):
+		s.troubleshoot(w, r, strings.TrimPrefix(strings.TrimPrefix(p, troubleshootPath), "/"))
 	case strings.HasPrefix(p, "/static/"):
 		s.getStatic(w, strings.TrimPrefix(p, "/static/"))
 	case strings.HasPrefix(p, "/assets/"):
@@ -194,7 +198,7 @@ func (s *server) post(w http.ResponseWriter, r *http.Request) {
 	}
 	action := strings.TrimPrefix(r.URL.Path, "/api/")
 	switch action {
-	case "enter", "check", "next", "skip":
+	case "prepare", "enter", "check", "next", "skip":
 	default:
 		fail(w, http.StatusNotFound, "not found")
 		return

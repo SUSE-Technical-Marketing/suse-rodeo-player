@@ -1,4 +1,4 @@
-import type { Action, ChapterSummary, LabState, ScriptResult } from "@/api/types";
+import type { Action, ChapterSummary, LabState, ScriptLog, ScriptResult } from "@/api/types";
 
 export type ChapterStatus = "done" | "current" | "ahead";
 
@@ -43,6 +43,7 @@ export function primaryAction(state: LabState): PrimaryAction {
 }
 
 const BUSY: Record<Action, string> = {
+  prepare: "Setting up the lab",
   enter: "Setting up the chapter",
   check: "Checking your work",
   next: "Moving on",
@@ -66,6 +67,14 @@ export function busyLabel(state: LabState): string {
     return `${passed}${doing} chapter ${script.chapter + 1}`;
   }
   return BUSY[state.busy];
+}
+
+const KIND = { setup: "setup", check: "check", solve: "solution", cleanup: "cleanup" } as const;
+
+/** Which script a log is of. */
+export function logName(log: Pick<ScriptLog, "chapter" | "kind" | "machine">): string {
+  const of = log.chapter === WHOLE_TRACK ? "Lab" : `Chapter ${log.chapter + 1}`;
+  return `${of} ${KIND[log.kind]} on ${log.machine}`;
 }
 
 const didFail = (s: ScriptResult) => s.exit !== 0 || s.timed_out;

@@ -9,7 +9,7 @@
 .gcard .gtitle { font-size: 15px; font-weight: 650; }
 .gcard .gbody { padding: 0 16px 14px; }
 
-.card { border-radius: var(--r-md); padding: 12px 14px; display: grid; grid-template-columns: 22px minmax(0, 1fr);
+.card { color: var(--ink); border-radius: var(--r-md); padding: 12px 14px; display: grid; grid-template-columns: 22px minmax(0, 1fr);
   gap: 2px 10px; font-size: 14px; animation: rise .22s ease-out; }
 .card .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
 .card .ic svg.i { width: 13px; height: 13px; stroke-width: 2.6; }

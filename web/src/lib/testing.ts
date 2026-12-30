@@ -8,7 +8,8 @@ export function labState(over: Partial<LabState>): LabState {
   }));
   return {
     lab: "a", title: "Lab", chapters, current: 0, entered: true, completed: [], skipped: [], readable: 0,
-    busy: null, busy_seconds: 0, busy_script: null, last: null, tabs: [], guide_url: "", credentials: false, ...over,
+    busy: null, busy_seconds: 0, busy_script: null, last: null, tabs: [], guide_url: "", credentials: false,
+    prepared: true, machines: [], setup: over.entered === false ? "waiting" : "done", troubleshoot: false, ...over,
   };
 }
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
@@ -274,13 +277,126 @@ func TestOneMoveAtATime(t *testing.T) {
 	}
 	time.Sleep(600 * time.Millisecond)
 	s := l.state()
-	if *s.Busy != "check" || s.BusyScript.Chapter != 1 || s.BusyScript.Kind != "setup" || s.BusySeconds != 1 || s.Current != 0 {
+	if *s.Busy != "check" || s.BusyScript.Chapter != 1 || s.BusyScript.Kind != "setup" || s.BusySeconds != 1 || s.Setup != working {
 		t.Errorf("%+v %+v", s, s.BusyScript)
 	}
+	// The student is there already, and can read it meanwhile.
+	if s.Current != 1 || s.Entered || !slices.Equal(s.Completed, []int{0}) {
+		t.Errorf("%+v", s)
+	}
+	l.wantStatus(200, l.get("/api/chapter/1"))
 	write(t, l.dir+"/go", "")
 	l.settle()
-	if s := l.state(); s.Current != 1 || s.BusySeconds != 0 || s.BusyScript != nil {
+	if s := l.state(); s.Current != 1 || s.Setup != done || s.BusySeconds != 0 || s.BusyScript != nil {
 		t.Errorf("%+v", s)
+	}
+}
+
+func TestTheTracksOwnSetupStartsByItself(t *testing.T) {
+	setup := func(dir string, c *config.Config) {
+		c.TrackScripts, c.StateDir = true, dir+"/state"
+		write(t, dir+"/track/track_scripts/setup-kvm-host", "#!/bin/bash\necho ran >> \"$HOME/runs\"; until [ -e \"$HOME/go\" ]; do sleep .02; done; [ -e \"$HOME/good\" ]\n")
+	}
+	l := newLab(t, setup)
+	see := func(prepared bool, how string) {
+		t.Helper()
+		if s := l.state(); s.Prepared != prepared || len(s.Machines) != 1 || s.Machines[0] != (machineSetup{"kvm-host", how}) || s.Setup != waiting {
+			t.Errorf("%+v", s)
+		}
+	}
+	runs := func(want int) {
+		t.Helper()
+		if raw, _ := os.ReadFile(l.dir + "/runs"); strings.Count(string(raw), "ran") != want {
+			t.Errorf("ran %q, want %d", raw, want)
+		}
+	}
+	see(false, waiting)
+	l.begin()
+	for range 200 {
+		if l.state().Machines[0].Setup == working {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	see(false, working)
+	l.wantStatus(409, l.post("/api/enter", ""))
+	write(t, l.dir+"/go", "")
+	l.settle()
+	see(false, failed)
+	if s := l.state(); s.Last.Action != "prepare" || s.Last.OK || s.Last.Scripts[0].Exit != 1 {
+		t.Errorf("%+v", s.Last)
+	}
+	// After a failure only someone who asks for it gets another try.
+	l.begin()
+	l.settle()
+	runs(1)
+	write(t, l.dir+"/good", "")
+	l.moves("prepare", "")
+	see(true, done)
+	l.begin()
+	l.settle()
+	runs(2)
+}
+
+func TestTroubleshooting(t *testing.T) {
+	l := newLab(t, nil)
+	for _, path := range []string{"", "/", "/terminal?machine=kvm-host", "/log/0-setup-kvm-host"} {
+		l.wantStatus(404, l.get("/api/troubleshoot"+path))
+	}
+	l = newLab(t, func(dir string, c *config.Config) {
+		withLogin(dir, c)
+		c.Troubleshoot = true
+		c.Machines = map[string]config.Machine{"vega": {Scripts: "root@vega.lab"}, "looks-only": {Student: "sles@other.lab"}}
+	})
+	l.wantStatus(401, l.get("/api/troubleshoot"))
+	cookie := l.do("GET", "/enter?t="+token, "", "X-Forwarded-Host", playerName).Header().Get("Set-Cookie")
+	see := func(path string, status int) answer {
+		t.Helper()
+		return l.wantStatus(status, l.do("GET", "/api/troubleshoot"+path, "", "Cookie", cookie))
+	}
+	if got := see("", 200).json(); len(got["logs"].([]any)) != 0 || len(got["terminals"].([]any)) != 2 || strings.Contains(fmt.Sprint(got), "other") {
+		t.Error(got)
+	}
+	l.wantStatus(202, l.do("POST", "/api/enter", "", "X-Rodeo-Player", "1", "Cookie", cookie))
+	l.settle()
+	first := see("", 200).json()["logs"].([]any)[0].(map[string]any)
+	if first["id"] != "0-setup-kvm-host" || first["ok"] != true || first["running"] != false || first["output"] != nil {
+		t.Error(first)
+	}
+	if got := see("/log/0-setup-kvm-host", 200).json(); got["output"] != "secret-password\n" {
+		t.Error(got)
+	}
+	for _, path := range []string{"/log/1-setup-kvm-host", "/terminal?machine=looks-only", "/terminal?machine=root@elsewhere", "/x"} {
+		see(path, 404)
+	}
+	// A root shell, but not for a page of another site.
+	s := httptest.NewServer(l)
+	defer s.Close()
+	dial := func(origin string) (*websocket.Conn, *http.Response, error) {
+		h := http.Header{"Cookie": {cookie}, "X-Forwarded-Host": {playerName}, "Origin": {origin}}
+		return websocket.Dial(context.Background(), s.URL+"/api/troubleshoot/terminal?machine=kvm-host", &websocket.DialOptions{HTTPHeader: h})
+	}
+	if _, r, err := dial("https://hv.lab.example"); err == nil || r.StatusCode != http.StatusForbidden {
+		t.Error("another site gets a root shell", err)
+	}
+	conn, _, err := dial(s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow() //nolint:errcheck // the end of the test
+	if err := conn.Write(context.Background(), websocket.MessageBinary, []byte("echo \"at $((40 + 2)) $HOME\"; exit\n")); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for {
+		_, data, err := conn.Read(context.Background())
+		if err != nil {
+			break
+		}
+		out.Write(data)
+	}
+	if !strings.Contains(out.String(), "at 42 "+l.dir) {
+		t.Error(out.String())
 	}
 }
 

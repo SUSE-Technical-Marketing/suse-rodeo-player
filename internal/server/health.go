@@ -54,9 +54,9 @@ func (h *health) get() *healthView {
 
 func (h *health) look() *healthView {
 	p := h.player
-	pos, busy, _, last := p.now()
+	pos, busy, _, _ := p.now()
 	tabs := p.labTabs(pos.Current)
-	v := &healthView{Items: make([]healthItem, len(tabs)), Setup: "waiting", Chapter: pos.Current}
+	v := &healthView{Items: make([]healthItem, len(tabs)), Setup: chapterSetup(pos, busy), Chapter: pos.Current}
 	var probes sync.WaitGroup
 	for i, t := range tabs {
 		v.Items[i].Name = t.Title
@@ -76,13 +76,8 @@ func (h *health) look() *healthView {
 		}
 	}
 	v.Ready = v.Ready && v.Checked
-	switch {
-	case pos.Entered || len(p.runner.Chapters) == 0:
-		v.Setup = "done"
-	case busy == "enter":
-		v.Setup = "running"
-	case last != nil && last.Action == "enter" && !last.OK:
-		v.Setup = "failed"
+	if len(p.runner.Chapters) == 0 {
+		v.Setup = done
 	}
 	return v
 }

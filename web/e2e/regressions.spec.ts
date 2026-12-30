@@ -97,13 +97,13 @@ test("a lost connection is shown, and goes away by itself", async ({ page, lab }
   lab.touch("slow");
   await page.goto(lab.url);
   await page.getByRole("button", { name: "Enter lab" }).click();
-  await page.getByRole("button", { name: "Start mission" }).click();
   await expect(page.locator("#status")).toContainText("Setting up");
   let down = true;
   await page.route("**/api/state", (r) => (down ? r.abort() : r.fallback()));
   await expect(page.getByText("Cannot reach your lab")).toBeVisible({ timeout: 10_000 });
   down = false;
   await expect(page.getByText("Cannot reach your lab")).toBeHidden({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Start mission" }).click();
   await expect(page.locator("#primary")).toHaveText("Check my work");
 });
 

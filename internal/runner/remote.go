@@ -38,7 +38,7 @@ const goodbye = 2 * time.Second
 // runRemote runs the script on its machine, another one than this. Everything goes over
 // the one ssh connection, see remote.sh: the script and its variables, so that
 // none shows in a process list, and its calls of `agent`: all variables are here.
-func (r *Runner) runRemote(m config.Machine, s track.Script, timeout time.Duration) (result, error) {
+func (r *Runner) runRemote(m config.Machine, s track.Script, timeout time.Duration, output *tail) (result, error) {
 	start := time.Now()
 	text, err := os.ReadFile(filepath.Clean(s.Path))
 	if err != nil {
@@ -48,7 +48,6 @@ func (r *Runner) runRemote(m config.Machine, s track.Script, timeout time.Durati
 	defer cancel()
 	argv := machine.SSH(r.ssh, m.Scripts, machine.Quote("sh", "-c", remoteScript), "-T", "-o", "LogLevel=ERROR", "-o", "ControlPath=none")
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // the address was checked with the configuration
-	output := &tail{max: r.maxOutput}
 	cmd.Stderr, cmd.Env, cmd.WaitDelay = output, r.env, goodbye
 	in, inErr := cmd.StdinPipe()
 	out, outErr := cmd.StdoutPipe()

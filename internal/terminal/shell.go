@@ -43,16 +43,16 @@ type shell struct {
 }
 
 // here is the command for a shell on this host.
-func here(dir string) *exec.Cmd {
+func here(which Shell) *exec.Cmd {
 	cmd := exec.Command("/bin/bash", "-l")
-	cmd.Dir = os.Getenv("HOME")
-	settings := filepath.Join(dir, "inputrc")
+	cmd.Dir = which.Home
+	settings := filepath.Join(which.Dir, "inputrc")
 	// Each time again: old temporary files get cleaned up. Without it the shell
 	// works too, but for pastes.
-	if err := errors.Join(os.MkdirAll(dir, 0o700), os.WriteFile(settings, []byte(inputrc), 0o600)); err != nil {
+	if err := errors.Join(os.MkdirAll(which.Dir, 0o700), os.WriteFile(settings, []byte(inputrc), 0o600)); err != nil {
 		slog.Warn("no settings for the shell", "error", err)
 	}
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/bash", "INPUTRC="+settings)
+	cmd.Env = append(append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/bash", "INPUTRC="+settings, "HOME="+which.Home), which.Env...)
 	return cmd
 }
 

@@ -98,7 +98,7 @@ unless the configuration says otherwise. They run as root.
 
 | Kind | When it runs | When it fails |
 |---|---|---|
-| `setup` | when the student gets to the chapter | the student can try again |
+| `setup` | when the student gets to the chapter, who can read its story meanwhile | the chapter does not start; the student can try again |
 | `check` | at **Check my work** | the student sees its output |
 | `solve` | when the student skips the chapter, and in `test` | the skip stops there |
 | `cleanup` | after the chapter | the student moves on |
@@ -113,8 +113,8 @@ grep -qi '<h1>.*spring fair.*</h1>' ~/website/index.html || fail-message "The he
 ```
 
 - **Say what is missing**, in the student's words. It is all they see of the check.
-- **A setup can run twice:** after a failure the student tries again. Do not undo work
-  that is already there.
+- **A setup that passed never runs again**, on that machine. After a failure the student
+  can try again: only the script that failed, and those that did not run yet.
 - **Without a check** the button says **Next chapter**.
 - **Without a solve** skipping the chapter leaves its work undone.
 
@@ -137,8 +137,8 @@ grep -qi '<h1>.*spring fair.*</h1>' ~/website/index.html || fail-message "The he
 They work in a script and in what it runs, not in the student's terminal.
 
 **The track's own scripts**, `track_scripts/setup-<machine>` and
-`cleanup-<machine>`, build the lab as a whole. The setup runs once, before the
-first chapter's, and nobody gets in until it passes. They only run with
+`cleanup-<machine>`, build the lab as a whole. The setup starts with the player, runs
+once, and nobody gets in until it passed on every machine. They only run with
 `"track_scripts": true`: an installer that builds the lab itself would do the work
 twice.
 

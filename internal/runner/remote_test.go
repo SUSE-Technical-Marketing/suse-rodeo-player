@@ -119,6 +119,108 @@ func TestMachinesTakeTurns(t *testing.T) {
 	}
 }
 
+// Real setups log in for the first time or pick a password: once is all they can.
+func TestASetupThatPassedNeverRunsAgain(t *testing.T) {
+	l := newCluster(t, map[string]string{"solve-kvm-host": "exit 1"})
+	for _, folder := range []string{"track_scripts", "01-one"} {
+		for _, name := range []string{"kvm-host", "polaris", "vega"} {
+			write(t, l.dir+"/track/"+folder+"/setup-"+name, fmt.Sprintf("echo '%s %s' >> %s/home/calls; [ ! -e %[3]s/fail-%[1]s-%[2]s ]", folder, name, l.dir))
+		}
+		write(t, l.dir+"/fail-"+folder+"-polaris", "")
+	}
+	write(t, l.dir+"/track/02-two/assignment.md", "two")
+	l.cfg.TrackScripts = true
+	restart := func() {
+		r, err := New(l.cfg, l.dir+"/state")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.ssh = l.ssh
+		l.Runner = r
+	}
+	restart()
+	if !l.Untouched() {
+		t.Error("nothing ran yet")
+	}
+	l.fails("the lab's setup failed; retry it first", l.Prepare)
+	l.wantCalls("track_scripts kvm-host", "track_scripts polaris")
+	restart()
+	want := []MachineSetup{{"kvm-host", false, true, false}, {"polaris", false, false, true}, {"vega", false, false, false}}
+	if p := l.Position(); l.Untouched() || p.Prepared || !slices.Equal(p.Machines, want) {
+		t.Errorf("%+v", p)
+	}
+	l.fails("the lab's setup failed; retry it first", l.Enter)
+	l.wantCalls("track_scripts polaris")
+	_ = os.Remove(l.dir + "/fail-track_scripts-polaris")
+	l.fails("setup failed; retry before checking", l.Enter)
+	l.wantCalls("track_scripts polaris", "track_scripts vega", "01-one kvm-host", "01-one polaris")
+	if p := l.Position(); !p.Prepared || !p.Stuck || p.Entered {
+		t.Errorf("%+v", p)
+	}
+	_ = os.Remove(l.dir + "/fail-01-one-polaris")
+	restart()
+	l.fails("solve failed in 01-one", func() (*Move, error) { return l.Skip(1) })
+	l.wantCalls("01-one polaris", "01-one vega")
+	l.at(0, true, nil, nil)
+	l.passes(l.Enter())
+	l.fails("solve failed in 01-one", func() (*Move, error) { return l.Skip(1) })
+	if calls := l.calls(); calls[0] != "" {
+		t.Error("ran again:", calls)
+	}
+}
+
+// The service was stopped while a setup ran: nobody knows how far that got.
+func TestASetupThatWasCutOff(t *testing.T) {
+	l := newLab(t, nil)
+	l.whole("")
+	l.state.setUp(track.ScriptsDir, "kvm-host", started)
+	if err := l.Keep(); err != nil {
+		t.Fatal(err)
+	}
+	l.restart()
+	if p := l.Position(); l.Untouched() || p.Prepared || !p.Machines[0].Started {
+		t.Errorf("%+v", p)
+	}
+	l.passes(l.Prepare())
+	l.wantCalls("track setup")
+	if p := l.Position(); !p.Prepared || !p.Machines[0].Done {
+		t.Errorf("%+v", p)
+	}
+}
+
+func TestLogs(t *testing.T) {
+	l := newCluster(t, map[string]string{
+		"setup-kvm-host": "echo one; [ -e $HOME/ok ]", "setup-vega": "echo two; until [ -e go ]; do sleep .02; done; echo three",
+	})
+	l.fails("setup failed; retry before checking", l.Enter)
+	logs := l.Logs()
+	if s, err := logs[0].End(); len(logs) != 1 || s.Exit != 1 || err != nil || logs[0].Text() != "one\n" {
+		t.Errorf("%+v %v", s, err)
+	}
+	write(t, l.dir+"/home/ok", "")
+	done := make(chan struct{})
+	go func() { defer close(done); _, _ = l.Enter() }()
+	until := func(want string) *Log {
+		t.Helper()
+		for range 500 {
+			if logs := l.Logs(); len(logs) == 2 && logs[1].Text() == want {
+				return logs[1]
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("no such log")
+		return nil
+	}
+	if s, err := until("two\n").End(); s != nil || err != nil {
+		t.Error("it still runs", s, err)
+	}
+	write(t, l.dir+"/net/vega/go", "")
+	<-done
+	if s, _ := until("two\nthree\n").End(); !s.OK() || s.Machine != "vega" {
+		t.Errorf("%+v", s)
+	}
+}
+
 func TestManyQuestionsAtOnce(t *testing.T) {
 	l := newCluster(t, map[string]string{"setup-vega": `for i in $(seq 30); do { agent variable set V$i $i; [ "$(agent variable get V$i)" = $i ] || echo wrong $i; } & done; wait`})
 	if run := l.run(track.Setup); !run.OK() || run[0].Output != "" {
@@ -153,7 +255,7 @@ func TestFailMessageEndsTheScript(t *testing.T) {
 			write(t, l.dir+"/track/01-one/check-kvm-host", script)
 		}
 		for _, s := range l.chapter(0).Scripts[track.Check] {
-			res, err := l.script(s, l.dir, time.Minute)
+			res, err := l.script(s, l.dir, time.Minute, &tail{max: maxOutput})
 			if err != nil || res.code != 1 || res.output != want {
 				t.Errorf("%s on %s: %+v %v", script, s.Machine, res, err)
 			}
