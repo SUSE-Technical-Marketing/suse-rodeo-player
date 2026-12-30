@@ -23,7 +23,8 @@ accounts() { # root, and the two the installer would create
   printf '%s\n' 'root:*:0:0:root:/root:/bin/bash' 'student:x:1000:1000::/srv/student:/bin/bash' \
     'front:x:499:499::/:/sbin/nologin' 'sshd:x:498:498::/:/sbin/nologin' > "$OUT/passwd"
   printf '%s\n' 'root:x:0:' 'student:x:1000:' 'front:x:499:' 'sshd:x:498:' > "$OUT/group"
-  printf '%s\n' 'root:*:20000::::::' > "$OUT/shadow"
+  # Ubuntu's su refuses an account that is not in here.
+  printf '%s\n' 'root:*:20000::::::' 'student:*:20000::::::' > "$OUT/shadow"
   printf '%s: files\n' passwd group shadow hosts > "$OUT/nsswitch.conf"
   echo "127.0.0.1 localhost 127-0-0-1.sslip.io hv.127-0-0-1.sslip.io rancher.127-0-0-1.sslip.io" > "$OUT/hosts"
   for f in passwd group shadow nsswitch.conf hosts; do
