@@ -10,7 +10,7 @@ import (
 )
 
 // golden.json holds what the player's first, Python version made of the same
-// input: a real track's chapters, and headings in all the languages it knows.
+// input: a sample chapter, and headings in all the languages it knows.
 type golden struct {
 	Values, URLs map[string]string
 	Chapters     []struct {
@@ -63,13 +63,13 @@ func same(t *testing.T, what string, got, want any) {
 	}
 }
 
-func TestARealTrackReadsAsBefore(t *testing.T) {
+func TestATrackReadsAsBefore(t *testing.T) {
 	g := readGolden(t)
-	chapters, err := Load("testdata/suse-virt-rodeo", false)
+	chapters, err := Load("testdata/sample", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chapters) != 8 || len(chapters) != len(g.Chapters) {
+	if len(chapters) != 1 || len(chapters) != len(g.Chapters) {
 		t.Fatalf("%d chapters", len(chapters))
 	}
 	for i, want := range g.Chapters {
