@@ -1,4 +1,4 @@
-import type { Action, ChapterView, Credential, Health, LabState } from "./types";
+import type { Action, ChapterView, Credential, Health, LabState, ScriptLog, Troubleshooting } from "./types";
 
 const TIMEOUT_MS = 15_000;
 /** The front door's answers when the player behind it is down or restarting. */
@@ -26,6 +26,8 @@ export const api = {
   chapter: (index: number) => request<ChapterView>(`/api/chapter/${index}`),
   health: () => request<Health>("/api/health"),
   credentials: async () => (await request<{ credentials: Credential[] }>("/api/credentials")).credentials,
+  troubleshooting: () => request<Troubleshooting>("/api/troubleshoot"),
+  scriptLog: (id: string) => request<ScriptLog>(`/api/troubleshoot/log/${encodeURIComponent(id)}`),
   /** `chapter` is the one on screen: the server refuses the move if the lab has left it. */
   move: (action: Action, chapter: number, target?: number) =>
     request<{ started: Action }>(`/api/${action}`, {

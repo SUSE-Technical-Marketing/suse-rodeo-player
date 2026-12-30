@@ -11,7 +11,7 @@ import (
 )
 
 // ForTest is a runner beside the student's, with its files in dir. It finds the
-// lab as the student's has it: the variables, and whether the track's setup ran.
+// lab as the student's has it: the variables, and where the track's setup ran.
 func ForTest(c *config.Config, dir string) (*Runner, error) {
 	student, err := New(c, c.StateDir)
 	if err != nil {
@@ -22,6 +22,7 @@ func ForTest(c *config.Config, dir string) (*Runner, error) {
 		return nil, err
 	}
 	r.state.Prepared = student.state.Prepared
+	r.state.SetUp = map[string]map[string]outcome{r.whole.Dir: student.state.SetUp[r.whole.Dir]}
 	values, err := os.ReadFile(student.varsFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		values, err = []byte("{}"), nil
@@ -64,7 +65,7 @@ func (r *Runner) Test(expect map[string]string, keepGoing bool, report func(*Cha
 	}
 	whole := &ChapterTest{Chapter: r.whole.Dir, Expect: "any"}
 	var err error
-	if whole.Setup, err = r.scripts(WholeTrack, track.Setup); err != nil {
+	if whole.Setup, err = r.setup(WholeTrack); err != nil {
 		return false, err
 	}
 	all := whole.Setup.OK()

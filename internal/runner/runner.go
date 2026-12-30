@@ -1,8 +1,10 @@
 // Package runner takes a student through a track's chapters.
 //
 //   - The track's own setup, for the lab as a whole, comes before the first
-//     chapter's, once. Its cleanup is for whoever takes the lab down.
+//     chapter's, once: Prepare. Its cleanup is for whoever takes the lab down.
 //   - Entering a chapter runs its setup. Until that passes, Check refuses.
+//   - A setup that passed on a machine never runs there again. A retry goes on
+//     with the machine where it failed.
 //   - Check runs the check script. When it passes the chapter is complete: its
 //     cleanup runs (a failure is recorded, the move still happens), then the
 //     setup of the next one.
@@ -19,6 +21,7 @@
 // variables are and what the configuration adds; see environment.go. Those of
 // other machines run there; see remote.go.
 // Nothing here writes a script's output to disk, because scripts print passwords.
+// The last of each stays in memory, see logs.go.
 //
 // One move at a time: the caller sees to that. Running may be called meanwhile.
 package runner
@@ -118,6 +121,20 @@ type Position struct {
 	Entered   bool
 	Completed []int
 	Skipped   []int
+	// Prepared is whether the track's own setup passed, or there is none.
+	Prepared bool
+	// Machines are those with a setup of the track itself, in their order.
+	Machines []MachineSetup
+	// Stuck is whether the current chapter's setup failed, or was cut off.
+	Stuck bool
+}
+
+// MachineSetup is how the track's own setup went on one machine.
+type MachineSetup struct {
+	Name string
+	// Done and Failed are both false before and while it runs. One that was cut
+	// off is neither, and Started.
+	Started, Done, Failed bool
 }
 
 // Running is the script at work.
@@ -140,8 +157,12 @@ type Runner struct {
 	maxOutput    int
 	state        state
 
+	// Changed, if any, is called when Position has news in the middle of a move.
+	Changed func()
+
 	mu      sync.Mutex
 	running *Running
+	logs    []*Log
 }
 
 // New loads the track and the lab's progress. Its files go in stateDir, so that
@@ -253,7 +274,29 @@ func (r *Runner) installCommands() error {
 
 // Position is a copy of the student's place.
 func (r *Runner) Position() Position {
-	return Position{r.state.Lab, r.state.Current, r.state.entered(), slices.Clone(r.state.Completed), slices.Clone(r.state.Skipped)}
+	p := Position{
+		Lab: r.state.Lab, Current: r.state.Current, Entered: r.state.entered(),
+		Completed: slices.Clone(r.state.Completed), Skipped: slices.Clone(r.state.Skipped), Prepared: r.prepared(),
+	}
+	if len(r.Chapters) > 0 {
+		p.Stuck = !p.Entered && r.state.stuck(r.Chapters[r.state.Current].Dir)
+	}
+	for _, s := range inOrder(r.whole.Scripts[track.Setup]) {
+		how := r.state.SetUp[r.whole.Dir][s.Machine]
+		p.Machines = append(p.Machines, MachineSetup{s.Machine, how == started, how == passed || r.state.Prepared, how == failed})
+	}
+	return p
+}
+
+func (r *Runner) changed() {
+	if r.Changed != nil {
+		r.Changed()
+	}
+}
+
+// inOrder gives scripts in the order that they run in.
+func inOrder(scripts []track.Script) []track.Script {
+	return slices.SortedFunc(slices.Values(scripts), func(a, b track.Script) int { return strings.Compare(a.Machine, b.Machine) })
 }
 
 // Running is the script at work, or nil.
@@ -312,30 +355,63 @@ func (r *Runner) chapter(index int) *track.Chapter {
 // scripts runs a chapter's scripts of one kind, a machine at a time, up to
 // the first that fails. It returns none when there are none.
 func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
+	return r.runAll(chapter, kind, r.chapter(chapter).Scripts[kind], nil)
+}
+
+// setup runs a chapter's setup on the machines where it did not pass yet. How
+// each one goes is written down at once: a restart does not lose it.
+func (r *Runner) setup(chapter int) (Run, error) {
 	c := r.chapter(chapter)
-	if !c.Has(kind) {
+	todo := slices.DeleteFunc(slices.Clone(c.Scripts[track.Setup]), func(s track.Script) bool { return r.state.SetUp[c.Dir][s.Machine] == passed })
+	return r.runAll(chapter, track.Setup, todo, func(machine string, how outcome) error {
+		r.state.setUp(c.Dir, machine, how)
+		if chapter == WholeTrack {
+			r.changed()
+		}
+		return r.save()
+	})
+}
+
+// runAll runs these scripts of a chapter. It tells note, if any, about each one
+// when it starts and when it has ended.
+func (r *Runner) runAll(chapter int, kind track.Kind, todo []track.Script, note func(machine string, how outcome) error) (Run, error) {
+	if len(todo) == 0 {
 		return nil, nil
 	}
+	if note == nil {
+		note = func(string, outcome) error { return nil }
+	}
+	c := r.chapter(chapter)
 	r.setRunning(&Running{chapter, kind})
 	defer r.setRunning(nil)
 	timeout := scriptTimeout
 	if kind == track.Check {
 		timeout = r.checkTimeout
 	}
-	todo := slices.SortedFunc(slices.Values(c.Scripts[kind]), func(a, b track.Script) int { return strings.Compare(a.Machine, b.Machine) })
 	var done Run
 	var errs []error
-	for _, s := range todo {
-		res, err := r.script(s, c.Path, timeout)
+	for _, s := range inOrder(todo) {
+		if err := note(s.Machine, started); err != nil {
+			return done, err // what is not written down could run twice
+		}
+		log := r.openLog(chapter, kind, s.Machine)
+		res, err := r.script(s, c.Path, timeout, log.output)
+		how := failed
 		if err != nil {
+			log.close(nil, err)
 			errs = append(errs, fmt.Errorf("%s-%s of %s: %w", kind, s.Machine, c.Dir, err))
 		} else {
 			if res.timedOut {
 				res.output += fmt.Sprintf("\n[rodeo player] %s timed out after %gs and was killed\n", kind, timeout.Seconds())
 			}
 			ran := &Script{chapter, s.Machine, kind, res.code, res.output, res.timedOut, res.took}
+			log.close(ran, nil)
 			done, errs = append(done, ran), append(errs, r.record(ran))
+			if ran.OK() {
+				how = passed
+			}
 		}
+		errs = append(errs, note(s.Machine, how))
 		if kind != track.Cleanup && (err != nil || !done.OK()) {
 			break // what comes next may need it; a cleanup does what it can
 		}
@@ -344,9 +420,9 @@ func (r *Runner) scripts(chapter int, kind track.Kind) (Run, error) {
 }
 
 // script runs one script where it belongs.
-func (r *Runner) script(s track.Script, dir string, timeout time.Duration) (result, error) {
+func (r *Runner) script(s track.Script, dir string, timeout time.Duration, output *tail) (result, error) {
 	if m, other := r.cfg.Machines[s.Machine]; other {
-		return r.runRemote(m, s, timeout)
+		return r.runRemote(m, s, timeout, output)
 	}
 	argv := []string{"/bin/bash", s.Path}
 	if syscall.Access(s.Path, xOK) == nil && hasInterpreter(s.Path) {
@@ -356,7 +432,7 @@ func (r *Runner) script(s track.Script, dir string, timeout time.Duration) (resu
 		return result{}, err
 	}
 	argv = append([]string{"/bin/bash", r.starterFile()}, argv...)
-	res, err := run(argv, dir, r.env, timeout, r.maxOutput)
+	res, err := run(argv, dir, r.env, timeout, output)
 	if _, failed := os.Stat(r.failedFile()); failed == nil && res.code == 0 {
 		res.code = 1
 	}
@@ -392,13 +468,27 @@ func (r *Runner) record(s *Script) error {
 	return errors.Join(err, f.Close())
 }
 
+func (r *Runner) prepared() bool { return r.state.Prepared || !r.whole.Has(track.Setup) }
+
+// Untouched reports whether the track's own setup still has to run, and nothing
+// went wrong with it before: then it can start without anyone asking.
+func (r *Runner) Untouched() bool { return !r.prepared() && !r.state.stuck(r.whole.Dir) }
+
+// Prepare runs the track's own setup, or what is left of it after a failure.
+func (r *Runner) Prepare() (*Move, error) {
+	m := &Move{}
+	var err error
+	m.OK, err = r.prepare(m)
+	return m, err
+}
+
 // prepare runs the track's own setup unless it passed before. The chapters
 // count on it, so without it there is no way in.
 func (r *Runner) prepare(m *Move) (bool, error) {
-	if r.state.Prepared || !r.whole.Has(track.Setup) {
+	if r.prepared() {
 		return true, nil
 	}
-	setup, err := r.scripts(WholeTrack, track.Setup)
+	setup, err := r.setup(WholeTrack)
 	if err != nil {
 		return false, err
 	}
@@ -407,6 +497,7 @@ func (r *Runner) prepare(m *Move) (bool, error) {
 		return false, nil
 	}
 	r.state.Prepared = true
+	r.changed()
 	return true, r.save()
 }
 
@@ -414,9 +505,13 @@ func (r *Runner) prepare(m *Move) (bool, error) {
 // it is for the end of the lab, not of the last chapter.
 func (r *Runner) Cleanup() (Run, error) { return r.scripts(WholeTrack, track.Cleanup) }
 
-// Enter runs the current chapter's setup, for the first time or once more.
+// Enter runs the current chapter's setup, or what is left of it after a failure.
 func (r *Runner) Enter() (*Move, error) {
 	m := &Move{}
+	if r.state.entered() {
+		m.OK = true
+		return m, nil
+	}
 	if ready, err := r.prepare(m); !ready || err != nil {
 		return m, err
 	}
@@ -424,7 +519,7 @@ func (r *Runner) Enter() (*Move, error) {
 }
 
 func (r *Runner) enter(m *Move) (*Move, error) {
-	setup, err := r.scripts(r.state.Current, track.Setup)
+	setup, err := r.setup(r.state.Current)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +575,17 @@ func (r *Runner) advance(m *Move) (*Move, error) {
 		m.OK, m.Message = true, "track complete"
 		return m, r.save()
 	}
-	r.state.Current, r.state.Entered = here+1, nil
+	return r.arrive(m, here+1)
+}
+
+// arrive enters the chapter after a move. The student can read it while its
+// setup runs, and what came before counts whatever becomes of that.
+func (r *Runner) arrive(m *Move, chapter int) (*Move, error) {
+	r.state.Current, r.state.Entered = chapter, nil
+	if err := r.save(); err != nil {
+		return nil, err
+	}
+	r.changed()
 	return r.enter(m)
 }
 
@@ -496,23 +601,30 @@ func (r *Runner) Skip(target int) (*Move, error) {
 		return m, err
 	}
 	for i := from; i < target; i++ {
-		entered := i == from && r.state.entered()
 		r.state.Current = i
-		for _, kind := range []track.Kind{track.Setup, track.Solve, track.Cleanup} {
-			if kind == track.Setup && entered {
-				continue
-			}
-			s, err := r.scripts(i, kind)
+		if !r.state.entered() {
+			setup, err := r.setup(i)
 			if err != nil {
 				return nil, err
 			}
-			if !m.add(s).OK() && kind != track.Cleanup {
-				r.state.Entered = nil
-				return m.stop(fmt.Sprintf("%s failed in %s", kind, r.Chapters[i].Dir)), r.save()
+			if !m.add(setup).OK() {
+				return m.stop("setup failed in " + r.Chapters[i].Dir), r.save()
 			}
+			r.state.enter(i)
 		}
+		solve, err := r.scripts(i, track.Solve)
+		if err != nil {
+			return nil, errors.Join(err, r.save())
+		}
+		if !m.add(solve).OK() {
+			return m.stop("solve failed in " + r.Chapters[i].Dir), r.save()
+		}
+		cleanup, err := r.scripts(i, track.Cleanup)
+		if err != nil {
+			return nil, errors.Join(err, r.save())
+		}
+		m.add(cleanup) // the move happens even when it failed
 		r.state.complete(i, true)
 	}
-	r.state.Current, r.state.Entered = target, nil
-	return r.enter(m)
+	return r.arrive(m, target)
 }

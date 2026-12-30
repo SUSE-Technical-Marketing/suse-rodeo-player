@@ -1,4 +1,6 @@
 // A student's way through a track: lobby, cover, steps, check, complete, finish.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { enterLab, expect, goToStep, openStep, step, test, where } from "./support/fixtures";
 
 test("the first visit goes from the lobby to the cover to the working view", async ({ page, lab }) => {
@@ -69,6 +71,21 @@ test("a passed check shows the chapter complete screen, then the next cover", as
   await expect(page.locator("#cover").getByRole("heading", { name: "Explore" })).toBeVisible();
 });
 
+test("a passed check says so at once, while the next chapter is set up", async ({ page, lab }) => {
+  await enterLab(page, lab);
+  lab.touch("solved");
+  lab.touch("slow");
+  await page.getByRole("button", { name: "Check my work" }).first().click();
+  await expect(page.locator("#complete")).toContainText("Chapter 1 complete");
+  expect(await lab.state()).toMatchObject({ current: 1, entered: false, busy: "check" });
+  await page.getByRole("button", { name: "Continue" }).click();
+  const start = page.locator("#cover").getByRole("button", { name: "Start mission" });
+  await expect(start).toBeDisabled();
+  await start.click();
+  await expect(where(page)).toHaveText("Chapter 2 of 4");
+  await expect(page.locator("#cover")).toBeHidden();
+});
+
 test("the whole track can be finished", async ({ page, lab }) => {
   await enterLab(page, lab);
   lab.touch("solved");
@@ -106,21 +123,92 @@ test("a failed chapter setup can be retried", async ({ page, lab }) => {
   lab.touch("break-setup");
   await page.goto(lab.url);
   await page.getByRole("button", { name: "Enter lab" }).click();
-  await page.getByRole("button", { name: "Start mission" }).click();
-  await expect(page.locator("#result")).toContainText("The setup script exited with 1.");
+  const cover = page.locator("#cover");
+  await expect(cover).toContainText("The setup script exited with 1.");
+  const start = cover.getByRole("button", { name: "Start mission" });
+  await expect(start).toBeDisabled();
+  // The header is no way past it, nor is coming back.
+  await page.locator("#segments button").first().click();
+  await page.locator("#segments button").nth(2).click();
+  await expect(cover).toBeVisible();
+  await page.reload();
+  await expect(cover).toContainText("The setup script exited with 1.");
+  await expect(start).toBeDisabled();
+  await expect(cover.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
   lab.remove("break-setup");
-  await page.locator("#actions").getByRole("button", { name: "Retry chapter setup" }).click();
+  await cover.getByRole("button", { name: "Try the setup again" }).click();
+  await start.click();
   await expect(page.locator("#actions").getByRole("button", { name: "Check my work" })).toBeEnabled();
 });
 
-test("a running step locks the actions and says what it does", async ({ page, lab }) => {
+test("the story can be read while the chapter's setup runs, and the mission starts after it", async ({ page, lab }) => {
   lab.touch("slow");
   await page.goto(lab.url);
   await page.getByRole("button", { name: "Enter lab" }).click();
-  await page.getByRole("button", { name: "Start mission" }).click();
+  const cover = page.locator("#cover");
+  await expect(cover.locator("strong")).toHaveText("chapter one");
+  await expect(cover).toContainText("Setting up this chapter");
   await expect(page.locator("#status")).toContainText("Setting up the chapter");
-  await expect(page.locator("#primary")).toBeDisabled();
+  await expect(cover.getByRole("button", { name: "Start mission" })).toBeDisabled();
+  await cover.getByRole("button", { name: "Start mission" }).click(); // once it can be
+  expect((await lab.state()).entered).toBe(true);
   await expect(page.locator("#primary")).toHaveText("Check my work");
+});
+
+test.describe("a track with a setup of its own", () => {
+  test.use({ setup: '#!/bin/bash\necho ran >> "$HOME/runs"; echo "the password is s3cret"\nuntil [ -e "$HOME/go" ]; do sleep .05; done\n[ -e "$HOME/solved" ]\n' });
+  const runs = (home: string) => readFileSync(join(home, "runs"), "utf8").trim().split("\n").length;
+
+  test("nobody enters before it passed, and only a student starts it again", async ({ page, lab }) => {
+    await page.goto(lab.url);
+    const lobby = page.locator("#lobby");
+    const enter = page.getByRole("button", { name: "Enter lab" });
+    await expect(lobby).toContainText("Setup of kvm-hostSetting up");
+    await expect(enter).toBeDisabled();
+    await page.locator("#segments button").first().click();
+    await expect(lobby).toBeVisible();
+    lab.touch("go");
+    await expect(lobby).toContainText("The setup of this lab failed");
+    await expect(lobby).toContainText("Setup of kvm-hostFailed");
+    await expect(enter).toBeDisabled();
+    await expect(lobby.getByRole("button", { name: "Troubleshoot" })).toBeHidden();
+    expect(runs(lab.home)).toBe(1);
+    lab.touch("solved");
+    await page.getByRole("button", { name: "Try the setup again" }).click();
+    await expect(lobby).toContainText("Your lab is ready");
+    await enter.click();
+    await page.getByRole("button", { name: "Start mission" }).click();
+    await expect(page.locator("#primary")).toHaveText("Check my work");
+    expect(runs(lab.home)).toBe(2);
+  });
+
+  test.describe("with troubleshooting", () => {
+    test.use({ troubleshoot: true });
+    test("shows what a script says while it runs, and has a root terminal", async ({ page, lab }) => {
+      await page.goto(lab.url);
+      await expect(page.locator("#troubleshoot")).toBeHidden();
+      await page.getByRole("button", { name: "Troubleshoot" }).click();
+      const panel = page.locator("#troubleshoot");
+      const log = panel.getByLabel("Log: Lab setup on kvm-host");
+      await expect(log).toHaveText("the password is s3cret");
+      await expect(panel.locator(".about")).toContainText("running");
+      lab.touch("go");
+      await expect(panel.locator(".about")).toContainText("failed");
+      await panel.getByRole("button", { name: "root on kvm-host" }).click();
+      const shell = panel.getByRole("group", { name: "root on kvm-host" });
+      await expect(shell.locator(".xterm-rows")).toContainText(/[$#>]/);
+      await shell.getByRole("textbox").focus();
+      await page.keyboard.type('touch ~/solved; echo "at $((40 + 2))"\n');
+      await expect(shell.locator(".xterm-rows")).toContainText("at 42");
+      await panel.getByRole("button", { name: "Close" }).click();
+      await expect(panel).toBeHidden();
+      await page.getByRole("button", { name: "Try the setup again" }).click();
+      await expect(page.getByRole("button", { name: "Enter lab" })).toBeEnabled();
+      // The shell is still there.
+      await page.getByRole("button", { name: "Troubleshoot" }).click();
+      await expect(shell.locator(".xterm-rows")).toContainText("at 42");
+    });
+  });
 });
 
 test("a finished chapter can be read again, without its action button", async ({ page, lab }) => {

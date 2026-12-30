@@ -70,7 +70,10 @@ type Config struct {
 	Track bool `json:"track"`
 	// TrackScripts has the player run the track's own setup and cleanup. They
 	// build the lab, so not where the installer does that itself.
-	TrackScripts    bool     `json:"track_scripts"`
+	TrackScripts bool `json:"track_scripts"`
+	// Troubleshoot gives whoever has the lab link root shells on all machines and
+	// the output of all scripts, passwords and all.
+	Troubleshoot    bool     `json:"troubleshoot"`
 	GuideURL        string   `json:"guide_url"`
 	CredentialsFile string   `json:"credentials_file"`
 	LabTabs         []LabTab `json:"lab_tabs"`

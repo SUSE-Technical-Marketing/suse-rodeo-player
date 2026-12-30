@@ -1,8 +1,9 @@
-// What the player answers. Keep in step with internal/server/player.go, health.go
-// and internal/track/outline.go.
+// What the player answers. Keep in step with internal/server/player.go, health.go,
+// troubleshoot.go and internal/track/outline.go.
 
-export type Action = "enter" | "check" | "next" | "skip";
+export type Action = "prepare" | "enter" | "check" | "next" | "skip";
 export type ScriptKind = "setup" | "check" | "solve" | "cleanup";
+export type Setup = "waiting" | "running" | "done" | "failed";
 
 export interface LabTab {
   index: number;
@@ -61,6 +62,34 @@ export interface LabState {
   tabs: LabTab[];
   guide_url: string;
   credentials: boolean;
+  /** Whether the track's own setup is done, or there is none. */
+  prepared: boolean;
+  /** Where the track's own setup runs. */
+  machines: { name: string; setup: Setup }[];
+  /** The current chapter's setup. */
+  setup: Setup;
+  /** Whether this lab offers root shells and the scripts' output. */
+  troubleshoot: boolean;
+}
+
+export interface ScriptLog {
+  id: string;
+  /** -1: a script of the track itself. */
+  chapter: number;
+  kind: ScriptKind;
+  machine: string;
+  started: number;
+  running: boolean;
+  ok: boolean;
+  seconds: number;
+  /** Only when asked for one log. */
+  output?: string;
+}
+
+export interface Troubleshooting {
+  terminals: LabTab[];
+  /** The last one first. */
+  logs: ScriptLog[];
 }
 
 export type SectionKind = "cover" | "credentials" | "task" | "optional" | "why" | "more" | "section";

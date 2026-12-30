@@ -5,7 +5,7 @@ import { startBackend, type Backend } from "./backend";
 
 interface Lab extends Backend {
   /** Create a file the sample track's scripts look for. */
-  touch(name: "solved" | "slow" | "break-setup"): void;
+  touch(name: "solved" | "slow" | "break-setup" | "go"): void;
   remove(name: "break-setup"): void;
   state(): Promise<{ current: number; completed: number[]; skipped: number[]; entered: boolean; busy: string | null }>;
 }
@@ -13,6 +13,10 @@ interface Lab extends Backend {
 interface Options {
   /** A lab without chapters. */
   noTrack: boolean;
+  /** The track's own setup, as a bash script. */
+  setup: string;
+  /** Root shells and logs. */
+  troubleshoot: boolean;
 }
 
 /** The front door's part in a real lab: the terminal and the files on the page's own address. */
@@ -23,7 +27,7 @@ export async function serveTabs(page: Page, lab: Backend): Promise<void> {
     const answer = await r.fetch({ url: lab.studentUrl + pathname + search }).catch(() => null);
     await (answer ? r.fulfill({ response: answer }) : r.abort()).catch(() => {}); // the page may be gone
   });
-  await page.routeWebSocket(/\/terminal\?/, (browser) => {
+  await page.routeWebSocket(/^ws:\/\/[^/]+\/terminal\?/, (browser) => {
     const { pathname, search } = new URL(browser.url());
     const shell = new WebSocket(lab.studentUrl.replace("http", "ws") + pathname + search);
     shell.binaryType = "arraybuffer";
@@ -42,8 +46,10 @@ export async function serveTabs(page: Page, lab: Backend): Promise<void> {
 
 export const test = base.extend<Options & { lab: Lab }>({
   noTrack: [false, { option: true }],
-  lab: async ({ noTrack }, use) => {
-    const b = await startBackend({ noTrack });
+  setup: ["", { option: true }],
+  troubleshoot: [false, { option: true }],
+  lab: async ({ noTrack, setup, troubleshoot }, use) => {
+    const b = await startBackend({ noTrack, setup, troubleshoot });
     await use({
       ...b,
       touch: (name) => writeFileSync(join(b.home, name), ""),

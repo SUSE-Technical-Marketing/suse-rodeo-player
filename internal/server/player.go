@@ -32,8 +32,8 @@ type player struct {
 	busy    string // the move under way
 	started time.Time
 	last    *moveView
-	// The runner's position between moves. A move changes the runner's own as it
-	// goes; the page only ever sees this one.
+	// The runner's position as the page may see it. A move changes the runner's
+	// own as it goes, and says when that is news: see runner.Changed.
 	pos runner.Position
 }
 
@@ -50,7 +50,25 @@ func newPlayer(cfg *config.Config) (*player, error) {
 	}
 	p := &player{cfg: cfg, runner: r, pos: r.Position()}
 	p.health = &health{player: p, probe: probe}
+	r.Changed = func() {
+		pos := r.Position()
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.pos = pos
+	}
 	return p, nil
+}
+
+// begin starts the track's own setup, so that the lab is ready when the student
+// comes. Not once more by itself: where it failed, or was cut off, someone has
+// to look first.
+func (p *player) begin() {
+	if !p.runner.Untouched() {
+		return
+	}
+	if err := p.start("prepare", 0, nil); err != nil {
+		slog.Error("the lab's setup does not start", "error", err)
+	}
 }
 
 // What the page gets. Of scripts it only sees a check's output: the others
@@ -72,6 +90,16 @@ type (
 		Tabs        []tabView        `json:"tabs"`
 		GuideURL    string           `json:"guide_url"`
 		Credentials bool             `json:"credentials"`
+		// Prepared is whether the track's own setup is done, or there is none.
+		Prepared bool           `json:"prepared"`
+		Machines []machineSetup `json:"machines"` // where it runs
+		// Setup is that of the current chapter: waiting, running, done or failed.
+		Setup        string `json:"setup"`
+		Troubleshoot bool   `json:"troubleshoot"`
+	}
+	machineSetup struct {
+		Name  string `json:"name"`
+		Setup string `json:"setup"` // as above
 	}
 	chapterSummary struct {
 		Index      int    `json:"index"`
@@ -147,6 +175,8 @@ func (p *player) move(action string, target int) {
 	var m *runner.Move
 	var err error
 	switch action {
+	case "prepare":
+		m, err = p.runner.Prepare()
 	case "enter":
 		m, err = p.runner.Enter()
 	case "check":
@@ -197,6 +227,10 @@ func (p *player) state() stateView {
 		Lab: pos.Lab, Title: p.cfg.Title, Chapters: []chapterSummary{}, Current: pos.Current, Entered: pos.Entered,
 		Completed: notNil(pos.Completed), Skipped: notNil(pos.Skipped), Readable: readable(pos), Last: last,
 		Tabs: p.tabs(pos.Current), GuideURL: p.cfg.GuideURL, Credentials: len(p.credentials()) > 0,
+		Prepared: pos.Prepared, Machines: []machineSetup{}, Setup: chapterSetup(pos, busy), Troubleshoot: p.cfg.Troubleshoot,
+	}
+	for _, m := range pos.Machines {
+		v.Machines = append(v.Machines, machineSetup{m.Name, setupOf(m, busy)})
 	}
 	for i := range p.runner.Chapters {
 		v.Chapters = append(v.Chapters, summary(&p.runner.Chapters[i]))
@@ -209,6 +243,38 @@ func (p *player) state() stateView {
 		v.BusyScript = p.runner.Running()
 	}
 	return v
+}
+
+// How far a setup is.
+const (
+	waiting = "waiting"
+	working = "running"
+	done    = "done"
+	failed  = "failed"
+)
+
+func chapterSetup(pos runner.Position, busy string) string {
+	switch {
+	case pos.Entered:
+		return done
+	case busy != "" && pos.Prepared:
+		return working
+	case pos.Stuck:
+		return failed
+	}
+	return waiting
+}
+
+func setupOf(m runner.MachineSetup, busy string) string {
+	switch {
+	case m.Done:
+		return done
+	case m.Started && busy != "":
+		return working
+	case m.Started || m.Failed:
+		return failed
+	}
+	return waiting
 }
 
 func notNil(s []int) []int { return append([]int{}, s...) }

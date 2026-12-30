@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// The first visit: every part of the lab as it comes up, and what lies ahead.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import type { HealthItem } from "@/api/types";
+// The first visit: the lab's setup and every part of it as it comes up, and what lies ahead.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type { HealthItem, Setup } from "@/api/types";
+import TroubleshootButton from "@/components/troubleshoot/TroubleshootButton.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
-import { chapterName, plural } from "@/lib/chapters";
+import StatusCard from "@/components/ui/StatusCard.vue";
+import { chapterName, moveFailure, plural } from "@/lib/chapters";
 import { useHealth } from "@/stores/health";
 import { useLab } from "@/stores/lab";
 import { useSession } from "@/stores/session";
 
 const POLL_MS = 3_000;
-/** Then "Continue anyway": a slow probe never locks anyone out. */
+/** Then "Continue anyway": a slow probe never locks anyone out. Only the lab's own setup does. */
 const PATIENCE_MS = 90_000;
 
 const lab = useLab();
@@ -19,10 +21,20 @@ const late = ref(false);
 
 const state = computed(() => lab.state!);
 const ahead = computed(() => (lab.hasTrack ? state.value.chapters.map(chapterName) : state.value.tabs.map((t) => t.title)));
-const ready = computed(() => !!store.health && (store.health.ready || !store.health.checked));
+const healthy = computed(() => !!store.health && (store.health.ready || !store.health.checked));
+const ready = computed(() => state.value.prepared && healthy.value);
+const failed = computed(() => !state.value.prepared && !lab.busy && state.value.machines.some((m) => m.setup === "failed"));
+const why = computed(() => session.error || moveFailure(state.value) || "It failed, or was stopped before it was done.");
+const title = computed(() => {
+  if (failed.value) return "Your lab is not ready";
+  return ready.value ? "Your lab is ready" : "Your lab is getting ready";
+});
 const share = computed(() => {
-  const probed = (store.health?.items ?? []).filter((i) => i.ok !== null);
-  return probed.length ? Math.round((100 * probed.filter((i) => i.ok).length) / probed.length) : 100;
+  const up = [
+    ...state.value.machines.map((m) => m.setup === "done"),
+    ...(store.health?.items ?? []).filter((i) => i.ok !== null).map((i) => i.ok),
+  ];
+  return up.length ? Math.round((100 * up.filter(Boolean).length) / up.length) : 100;
 });
 const know = computed(() => {
   if (lab.hasTrack) return "Every chapter's story is one click away, and a check tells you what is still missing.";
@@ -30,6 +42,13 @@ const know = computed(() => {
     ? "The workshop guide opens from the guide panel, next to your credentials."
     : "Your credentials are in the guide panel and under Credentials at the top.";
 });
+
+const SETUP: Record<Setup, { kind: string; text: string }> = {
+  waiting: { kind: "", text: "Waiting" },
+  running: { kind: "wait", text: "Setting up" },
+  done: { kind: "ok", text: "Ready" },
+  failed: { kind: "bad", text: "Failed" },
+};
 
 function row(item: HealthItem): { kind: string; text: string } {
   if (item.ok === null) return { kind: "", text: "Not checked" };
@@ -42,8 +61,10 @@ let patience: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   void store.check();
   poll = setInterval(() => void store.check(), POLL_MS);
-  patience = setTimeout(() => (late.value = true), PATIENCE_MS);
 });
+watch(() => state.value.prepared, (prepared) => {
+  if (prepared) patience = setTimeout(() => (late.value = true), PATIENCE_MS);
+}, { immediate: true });
 onBeforeUnmount(() => {
   clearInterval(poll);
   clearTimeout(patience);
@@ -55,20 +76,30 @@ onBeforeUnmount(() => {
     <div class="wrap">
       <div class="left">
         <span class="eyebrow">{{ state.title }}</span>
-        <h2 id="lobbyTitle">{{ ready ? "Your lab is ready" : "Your lab is getting ready" }}</h2>
+        <h2 id="lobbyTitle">{{ title }}</h2>
         <p class="lead">This lab is yours alone: nobody else works on it, so you can try things and break things.</p>
         <div id="lobbyRows" aria-live="polite">
+          <div v-for="m in state.machines" :key="`setup ${m.name}`" class="lrow" :class="SETUP[m.setup].kind">
+            <span class="ic"><AppIcon v-if="m.setup === 'done'" name="check" /></span>
+            <span class="name">Setup of {{ m.name }}</span>
+            <span class="st">{{ SETUP[m.setup].text }}</span>
+          </div>
           <div v-for="item in store.health?.items" :key="item.name" class="lrow" :class="row(item).kind">
             <span class="ic"><AppIcon v-if="item.ok" name="check" /></span>
             <span class="name">{{ item.name }}</span>
             <span class="st">{{ row(item).text }}</span>
           </div>
-          <div v-if="store.health?.checked" id="lobbyBar"><span :style="{ width: `${share}%` }" /></div>
+          <div v-if="store.health?.checked || state.machines.length" id="lobbyBar"><span :style="{ width: `${share}%` }" /></div>
         </div>
+        <StatusCard v-if="failed" class="problem" kind="bad" title="The setup of this lab failed" :detail="why" />
         <div class="go">
           <button id="lobbyGo" type="button" class="btn primary" :disabled="!ready" @click="session.leaveLobby">Enter lab</button>
-          <span v-if="!ready" class="note">The button turns on when every part of the lab answers.</span>
-          <button v-if="late && !ready" type="button" class="linkbtn" @click="session.leaveLobby">Continue anyway</button>
+          <button v-if="failed" type="button" class="btn outline" @click="session.run('prepare')">Try the setup again</button>
+          <span v-else-if="!ready" class="note">
+            {{ state.prepared ? "The button turns on when every part of the lab answers." : "The button turns on when the setup is done. That can take several minutes." }}
+          </span>
+          <button v-if="late && state.prepared && !ready" type="button" class="linkbtn" @click="session.leaveLobby">Continue anyway</button>
+          <TroubleshootButton />
         </div>
       </div>
       <aside>
@@ -113,6 +144,7 @@ onBeforeUnmount(() => {
 #lobby .go .btn.primary { min-height: 52px; font-size: 16px; }
 #lobbyGo:disabled { background: var(--line-2); color: var(--ink-2); opacity: 1; }
 #lobby .go .note { font-size: 14px; color: var(--ink-2); }
+#lobby .problem { max-width: 600px; }
 #lobby .linkbtn { background: none; border: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px;
   cursor: pointer; font-size: 14px; padding: 8px 0; }
 #lobby aside { flex: 0 1 420px; display: flex; flex-direction: column; gap: 16px; }

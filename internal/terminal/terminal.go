@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -37,32 +38,47 @@ const (
 // folder of this service's own.
 func Handler(ssh, dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		address := query.Get("machine")
+		address := r.URL.Query().Get("machine")
 		if address != "" && !machine.Valid(address) {
 			http.Error(w, "bad machine name", http.StatusBadRequest)
 			return
 		}
-		// Accept refuses pages of other sites. The products count as such, though
-		// their names lie so close that a browser sends the student's cookie along.
-		conn, err := websocket.Accept(w, r, nil)
-		if err != nil {
-			return // it has answered
-		}
-		defer conn.CloseNow() //nolint:errcheck // closed already, or gone
-		conn.SetReadLimit(maxInput)
-		command := here(dir)
-		if address != "" {
-			command = there(ssh, address)
-		}
-		s, err := start(command, dimension(query.Get("cols"), 80), dimension(query.Get("rows"), 24))
-		if err != nil {
-			slog.Error("no shell", "error", err)
-			_ = conn.Close(websocket.StatusInternalError, "the shell cannot start")
-			return
-		}
-		(&session{conn: conn, shell: s, input: make(chan []byte, maxQueued), acked: make(chan struct{}, 1)}).run(r.Context())
+		Serve(w, r, Shell{SSH: ssh, Dir: dir, Address: address, Home: os.Getenv("HOME")})
 	})
+}
+
+// Shell says which shell to serve. It has the rights of this process, or those
+// of its ssh key on another machine.
+type Shell struct {
+	SSH     string   // the ssh command
+	Dir     string   // a folder of this service's own
+	Address string   // the machine; "" = this host
+	Home    string   // on this host
+	Env     []string // more of the environment on this host
+}
+
+// Serve gives this request a shell.
+func Serve(w http.ResponseWriter, r *http.Request, which Shell) {
+	query := r.URL.Query()
+	// Accept refuses pages of other sites. The products count as such, though
+	// their names lie so close that a browser sends the student's cookie along.
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return // it has answered
+	}
+	defer conn.CloseNow() //nolint:errcheck // closed already, or gone
+	conn.SetReadLimit(maxInput)
+	command := here(which)
+	if which.Address != "" {
+		command = there(which.SSH, which.Address)
+	}
+	s, err := start(command, dimension(query.Get("cols"), 80), dimension(query.Get("rows"), 24))
+	if err != nil {
+		slog.Error("no shell", "error", err)
+		_ = conn.Close(websocket.StatusInternalError, "the shell cannot start")
+		return
+	}
+	(&session{conn: conn, shell: s, input: make(chan []byte, maxQueued), acked: make(chan struct{}, 1)}).run(r.Context())
 }
 
 func dimension(text string, otherwise int) uint16 {

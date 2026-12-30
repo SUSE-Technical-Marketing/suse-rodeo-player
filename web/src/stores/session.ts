@@ -3,7 +3,7 @@ import { ref, shallowRef } from "vue";
 import { api, ApiError } from "@/api/client";
 import type { Action, ChapterView, LabState } from "@/api/types";
 import { chapterName, failedCheck, trackDone } from "@/lib/chapters";
-import { nextScreen } from "@/lib/flow";
+import { barrier, nextScreen } from "@/lib/flow";
 import { useEditors } from "./editors";
 import { useGuide } from "./guide";
 import { useLab } from "./lab";
@@ -21,6 +21,8 @@ export interface Notice {
 }
 
 const BUSY_POLL_MS = 2_000;
+/** After the student did something. Most scripts take no time, and then neither should the page. */
+const FIRST_POLL_MS = 200;
 const IDLE_POLL_MS = 5_000;
 const NOTICE_MS = 10_000;
 
@@ -75,15 +77,15 @@ export const useSession = defineStore("session", () => {
     }
     // A cover still open from before the move belongs to the old chapter.
     if (moved && screen.value?.name === "cover") screen.value = null;
-    if (next.busy) return;
-
-    ownMove = false;
-    if (next.last && next.last.finished !== prev?.last?.finished) {
-      staleText = !!prev;
-      finished(next, !!prev);
+    if (!next.busy) {
+      ownMove = false;
+      if (next.last && next.last.finished !== prev?.last?.finished) {
+        staleText = !!prev;
+        finished(next, !!prev);
+      }
     }
     await showNextScreen(prev, next);
-    if (!staleText) return;
+    if (next.busy || !staleText) return;
     await guide.reread(); // when it fails, again after the next look at the lab
     staleText = false;
   }
@@ -126,16 +128,20 @@ export const useSession = defineStore("session", () => {
       const chapter = await lab.track(api.chapter(next.chapter));
       const wholeTrack = trackDone(state) && next.chapter === state.chapters.length - 1;
       screen.value = { name: "complete", chapter, wholeTrack };
+    } else if (next?.name === "cover") {
+      showCover();
     } else if (next) {
       screen.value = next;
     }
   }
 
+  let busyPoll = BUSY_POLL_MS;
   async function loop(): Promise<void> {
     if (!document.hidden || lab.busy) await refresh();
     clearTimeout(timer);
     const soon = lab.busy || lab.connection === "lost";
-    timer = setTimeout(() => void loop(), soon ? BUSY_POLL_MS : IDLE_POLL_MS);
+    timer = setTimeout(() => void loop(), soon ? busyPoll : IDLE_POLL_MS);
+    busyPoll = Math.min(2 * busyPoll, BUSY_POLL_MS);
   }
 
   function start(): void {
@@ -156,13 +162,15 @@ export const useSession = defineStore("session", () => {
     if (!lab.state) return;
     error.value = "";
     notice.value = null;
+    busyPoll = FIRST_POLL_MS;
     let problem = "";
     try {
       await editors.flush(); // the check must see what the student just typed
       await lab.track(api.move(action, lab.state.current, target));
       ownMove = true;
     } catch (e) {
-      if (e instanceof ApiError && e.status !== 401) problem = e.message[0]!.toUpperCase() + e.message.slice(1) + ".";
+      if (e instanceof ApiError && e.status === 409 && action === "enter") problem = ""; // another browser tab was first
+      else if (e instanceof ApiError && e.status !== 401) problem = e.message[0]!.toUpperCase() + e.message.slice(1) + ".";
       else if (!(e instanceof ApiError)) problem = "Your lab did not answer. Try again in a moment.";
     }
     // Also after a refusal: it means this page was behind.
@@ -175,8 +183,10 @@ export const useSession = defineStore("session", () => {
 
   /** Read a chapter, or ask to skip to one that is still ahead. */
   async function goTo(index: number): Promise<void> {
-    if (!lab.state) return;
-    screen.value = null; // the header stays reachable above the full screens
+    if (!lab.state || !lab.state.prepared) return;
+    // The header stays reachable above the full screens. It is no way past them.
+    if (guide.readingCurrent && index >= lab.state.current && barrier(lab.state, true)) return;
+    screen.value = null;
     if (index > lab.state.readable) {
       askSkip(index);
       return;
@@ -185,6 +195,7 @@ export const useSession = defineStore("session", () => {
     error.value = "";
     try {
       await guide.load(index);
+      if (barrier(lab.state, guide.readingCurrent)) showCover();
     } catch (e) {
       if (e instanceof ApiError && e.status !== 401) error.value = `Chapter ${index + 1} could not be opened.`;
     }
@@ -201,11 +212,14 @@ export const useSession = defineStore("session", () => {
     if (yes && target !== null) void run("skip", target);
   }
 
+  /** The chapter's setup starts when the student gets here, unless a move is on it already. */
   function showCover(): void {
     screen.value = { name: "cover" };
+    if (guide.readingCurrent && !lab.busy && lab.state!.setup === "waiting" && !lab.state!.entered) void run("enter");
   }
   function showCoverOnce(): void {
-    if (guide.readingCurrent && !progress.coverSeen(guide.chapter!.index)) showCover();
+    if (!guide.readingCurrent) return;
+    if (!progress.coverSeen(guide.chapter!.index) || barrier(lab.state!, true)) showCover();
   }
   function leaveLobby(): void {
     progress.markLobbySeen();
@@ -215,7 +229,6 @@ export const useSession = defineStore("session", () => {
   function leaveCover(): void {
     if (guide.chapter) progress.markCoverSeen(guide.chapter.index);
     screen.value = null;
-    if (guide.readingCurrent && !lab.state!.entered && !lab.busy) void run("enter");
   }
   function leaveComplete(): void {
     screen.value = null;

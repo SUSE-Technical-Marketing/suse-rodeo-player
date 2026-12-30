@@ -206,7 +206,7 @@ func TestSkipStopsWhereItFails(t *testing.T) {
 		l.calls()
 		l.fails(strings.Fields(script)[1]+" failed in 02-c2", func() (*Move, error) { return l.Skip(3) })
 		l.wantCalls(ran...)
-		l.at(1, false, []int{0}, []int{0})
+		l.at(1, script == "2 solve", []int{0}, []int{0}) // a setup that passed counts
 	}
 }
 
@@ -282,7 +282,7 @@ func TestRun(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, err := run([]string{"/bin/bash", "-c", c.script}, "/", nil, c.timeout, c.max)
+			got, err := run([]string{"/bin/bash", "-c", c.script}, "/", nil, c.timeout, &tail{max: c.max})
 			if err != nil || got.took > 5*time.Second {
 				t.Error(got.took, err)
 			}
@@ -330,7 +330,7 @@ func TestTheTracksOwnScripts(t *testing.T) {
 	l.restart()
 	l.passes(l.Enter())
 	l.passes(l.Skip(1))
-	l.wantCalls("1 setup", "1 solve", "2 setup")
+	l.wantCalls("1 solve", "2 setup")
 	if run, err := l.Cleanup(); err != nil || !run.OK() || len(run) != 1 {
 		t.Error(run, err)
 	}

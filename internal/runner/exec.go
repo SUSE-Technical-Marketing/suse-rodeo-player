@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -19,14 +20,18 @@ type result struct {
 	took     time.Duration
 }
 
-// tail keeps the end of what is written to it, and counts the rest.
+// tail keeps the end of what is written to it, and counts the rest. It can be
+// read meanwhile.
 type tail struct {
 	max   int
+	mu    sync.Mutex
 	data  []byte
 	total int
 }
 
 func (t *tail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.total += len(p)
 	t.data = append(t.data, p...)
 	if len(t.data) > 2*t.max {
@@ -36,6 +41,8 @@ func (t *tail) Write(p []byte) (int, error) {
 }
 
 func (t *tail) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.total <= t.max {
 		return strings.ToValidUTF8(string(t.data), "\uFFFD")
 	}
@@ -45,7 +52,7 @@ func (t *tail) String() string {
 
 // run executes argv in a session of its own and waits until it and everything
 // that still holds its output are done. At the timeout the whole group is killed.
-func run(argv []string, dir string, env []string, timeout time.Duration, maxOutput int) (result, error) {
+func run(argv []string, dir string, env []string, timeout time.Duration, output *tail) (result, error) {
 	start := time.Now()
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -62,7 +69,6 @@ func run(argv []string, dir string, env []string, timeout time.Duration, maxOutp
 		return result{}, err
 	}
 
-	output := &tail{max: maxOutput}
 	drained := make(chan struct{})
 	go func() {
 		_, _ = io.Copy(output, r)

@@ -59,7 +59,6 @@ test("the example track, from the lobby to the end", async ({ page }) => {
     await expect(check).toBeEnabled();
     await page.getByRole("button", { name: "Open the website" }).click();
     await tab("Website").click();
-    await page.getByRole("button", { name: "Reload this tab" }).click(); // it was open before the setup
     await expect(website.getByRole("heading")).toHaveText("A new website");
     await picture(page, "guide");
 

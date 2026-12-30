@@ -1,11 +1,15 @@
 <script setup lang="ts">
-// A chapter's opening: its name, mission and story.
-import { computed, onMounted, useTemplateRef } from "vue";
+// A chapter's opening: its name, mission and story, to read while its setup runs.
+import { computed, nextTick, watch, useTemplateRef } from "vue";
+import TroubleshootButton from "@/components/troubleshoot/TroubleshootButton.vue";
+import StatusCard from "@/components/ui/StatusCard.vue";
 import TrackContent from "@/components/ui/TrackContent.vue";
-import { chapterName } from "@/lib/chapters";
+import { barrier } from "@/lib/flow";
+import { chapterName, moveFailure } from "@/lib/chapters";
 import { taskCount } from "@/lib/steps";
 import { useGuide } from "@/stores/guide";
 import { useLab } from "@/stores/lab";
+import { useProgress } from "@/stores/progress";
 import { useSession } from "@/stores/session";
 
 const guide = useGuide();
@@ -22,8 +26,15 @@ const level = computed(() => {
   const d = chapter.value.difficulty;
   return d && d[0]!.toUpperCase() + d.slice(1);
 });
-const starting = computed(() => guide.readingCurrent && !lab.state!.entered);
-onMounted(() => start.value?.focus({ preventScroll: true }));
+const progress = useProgress();
+const blocked = computed(() => barrier(lab.state!, guide.readingCurrent) !== null);
+const failed = computed(() => blocked.value && lab.state!.setup === "failed");
+const why = computed(() => session.error || moveFailure(lab.state!) || "It failed, or was stopped before it was done.");
+const starting = computed(() => guide.readingCurrent && !progress.coverSeen(chapter.value.index));
+watch(blocked, async (is) => {
+  await nextTick();
+  if (!is) start.value?.focus({ preventScroll: true });
+}, { immediate: true });
 </script>
 
 <template>
@@ -38,9 +49,13 @@ onMounted(() => start.value?.focus({ preventScroll: true }));
           <div v-if="level"><span>Level</span><span>{{ level }}</span></div>
         </div>
         <div class="row">
-          <button ref="start" type="button" class="btn primary" @click="session.leaveCover">{{ starting ? "Start mission" : "Continue mission" }}</button>
-          <button v-if="story" type="button" class="linkbtn" @click="session.leaveCover">Skip the story, show me the tasks</button>
+          <button ref="start" type="button" class="btn primary" :disabled="blocked" @click="session.leaveCover">{{ starting ? "Start mission" : "Continue mission" }}</button>
+          <button v-if="failed" type="button" class="btn outline" @click="session.run('enter')">Try the setup again</button>
+          <span v-else-if="blocked" class="note" role="status"><span class="spin" />Setting up this chapter. The button turns on when that is done.</span>
+          <button v-else-if="story" type="button" class="linkbtn" @click="session.leaveCover">Skip the story, show me the tasks</button>
+          <TroubleshootButton v-if="blocked" />
         </div>
+        <StatusCard v-if="failed" kind="bad" title="The setup of this chapter failed" :detail="why" />
         <TrackContent v-if="story" class="story" :html="story" />
       </div>
     </div>
@@ -62,6 +77,7 @@ onMounted(() => start.value?.focus({ preventScroll: true }));
 #cover .story { color: #e2efea; font-size: 16px; margin-top: 16px; padding-top: 28px; border-top: 1px solid var(--bar-line); }
 #cover .story :deep(a) { color: var(--bar-accent); }
 #cover .row { gap: 20px; }
+#cover .note { display: inline-flex; align-items: center; gap: 10px; color: #d4e6df; font-size: 15px; }
 #cover .btn.primary { min-height: 56px; font-size: 18px; padding: 0 32px; }
 #cover .linkbtn { background: none; border: 0; color: var(--bar-accent); font-size: 16px; text-decoration: underline;
   text-underline-offset: 3px; cursor: pointer; padding: 8px 0; }
