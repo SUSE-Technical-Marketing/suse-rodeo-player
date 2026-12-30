@@ -48,7 +48,7 @@ Something to read before the work starts.
 
 Run this in the lab:
 
-```bash
+```bash,run
 echo "hello"
 echo "world"
 ```
@@ -65,6 +65,10 @@ The password is [[ Instruqt-Var key="LAB_PASSWORD" hostname="kvm-host" ]] and
 
 ```
 login --password [[ Instruqt-Var key="LAB_PASSWORD" hostname="kvm-host" ]]
+```
+
+```txt,nocopy
+Welcome back
 ```
 
 <span class="brandmark" style="color: #eeeeee">Pale words from the brand</span>

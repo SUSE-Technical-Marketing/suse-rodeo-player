@@ -17,7 +17,7 @@ Tonight's version needs a name, so that everyone knows which one is live.
 
 This release is called [[ Instruqt-Var key="RELEASE" hostname="kvm-host" ]]. Write that in a file:
 
-```bash
+```bash,run
 cd ~/website
 echo "[[ Instruqt-Var key="RELEASE" hostname="kvm-host" ]]" > release.txt
 cat release.txt

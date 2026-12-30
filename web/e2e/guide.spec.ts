@@ -88,6 +88,16 @@ test("code can be copied", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('echo "hello"\necho "world"');
 });
 
+test("only a block marked run can be pasted, and nocopy takes the copy button away", async ({ page }) => {
+  await goToStep(page, "Say hello");
+  await expect(step(page, "Say hello").locator(".copybar button")).toHaveText(["Copy", "Paste in terminal"]);
+  await goToStep(page, "Leave a mark");
+  const block = (text: string) => step(page, "Leave a mark").locator(".my-3", { hasText: text });
+  await expect(block("login --password").locator("button")).toHaveText(["Copy"]);
+  await expect(block("Welcome back").locator("pre")).toBeVisible();
+  await expect(block("Welcome back").locator("button")).toHaveCount(0);
+});
+
 test("code can be pasted into the terminal without running it", async ({ page }) => {
   await page.getByRole("tab", { name: "Product" }).click();
   await goToStep(page, "Say hello");

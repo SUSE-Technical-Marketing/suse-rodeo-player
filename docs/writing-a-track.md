@@ -64,6 +64,9 @@ Also in the text:
 - `[button label="Open the editor"](tab-1)` opens a tab. The first tab is `tab-0`.
 - `[[ Instruqt-Var key="RELEASE" hostname="kvm-host" ]]` shows a value that a script has
   set. See [variables](#what-a-tracks-scripts-can-use).
+- A code block has a **Copy** button. Words after its language, with commas and no spaces,
+  change that: `run`, as in ` ```bash,run `, adds **Paste in terminal**, and `nocopy`
+  takes **Copy** away. Mark only commands with `run`, not output or a file's text.
 - A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
   `[!CAUTION]` is a coloured note.
 - A `<style>` block styles the text of its chapter, and nothing else on the page. The

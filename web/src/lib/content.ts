@@ -51,16 +51,26 @@ function sanitize(html: string): DocumentFragment {
   return clean ?? document.createDocumentFragment();
 }
 
+/**
+ * What a code block's opening line asks for, as in ```bash,wrap,run. marked
+ * keeps that line as the class. A block without a language is known too: ```run.
+ */
+export function codeOptions(className: string): { copy: boolean; run: boolean } {
+  const words = /(?:^|\s)language-(\S+)/.exec(className)?.[1]?.split(",") ?? [];
+  return { copy: !words.includes("nocopy"), run: words.includes("run") };
+}
+
 function addCodeBar(pre: HTMLPreElement): void {
   // The track format's own wrapper (div.my-3, bar first): tracks style it.
   if (pre.parentElement?.classList.contains("my-3")) return;
   const wrap = document.createElement("div");
   wrap.className = "my-3";
-  wrap.innerHTML =
-    '<div class="copybar">' +
-    `<button type="button" class="copy" title="Copy to clipboard" aria-label="Copy to clipboard">${iconSvg("copy")}<span class="label">Copy</span></button>` +
-    `<button type="button" class="paste" title="Paste into the terminal tab (it does not press Enter)">${iconSvg("terminal")}<span class="label">Paste in terminal</span></button>` +
-    "</div>";
+  const { copy, run } = codeOptions(pre.querySelector("code")?.className ?? "");
+  const copyButton =
+    `<button type="button" class="copy" title="Copy to clipboard" aria-label="Copy to clipboard">${iconSvg("copy")}<span class="label">Copy</span></button>`;
+  const runButton =
+    `<button type="button" class="paste" title="Paste into the terminal tab (it does not press Enter)">${iconSvg("terminal")}<span class="label">Paste in terminal</span></button>`;
+  if (copy || run) wrap.innerHTML = `<div class="copybar">${copy ? copyButton : ""}${run ? runButton : ""}</div>`;
   pre.replaceWith(wrap);
   wrap.append(pre);
 }
