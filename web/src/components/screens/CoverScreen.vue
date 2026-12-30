@@ -29,7 +29,7 @@ const level = computed(() => {
 const progress = useProgress();
 const blocked = computed(() => barrier(lab.state!, guide.readingCurrent) !== null);
 const failed = computed(() => blocked.value && lab.state!.setup === "failed");
-const why = computed(() => session.error || moveFailure(lab.state!) || "It was stopped before it was done.");
+const why = computed(() => session.error || moveFailure(lab.state!) || "It failed, or was stopped before it was done.");
 const starting = computed(() => guide.readingCurrent && !progress.coverSeen(chapter.value.index));
 watch(blocked, async (is) => {
   await nextTick();

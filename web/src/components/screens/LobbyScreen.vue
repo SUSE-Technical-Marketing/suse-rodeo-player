@@ -24,7 +24,7 @@ const ahead = computed(() => (lab.hasTrack ? state.value.chapters.map(chapterNam
 const healthy = computed(() => !!store.health && (store.health.ready || !store.health.checked));
 const ready = computed(() => state.value.prepared && healthy.value);
 const failed = computed(() => !state.value.prepared && !lab.busy && state.value.machines.some((m) => m.setup === "failed"));
-const why = computed(() => session.error || moveFailure(state.value) || "It was stopped before it was done.");
+const why = computed(() => session.error || moveFailure(state.value) || "It failed, or was stopped before it was done.");
 const title = computed(() => {
   if (failed.value) return "Your lab is not ready";
   return ready.value ? "Your lab is ready" : "Your lab is getting ready";
