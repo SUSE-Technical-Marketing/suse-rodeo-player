@@ -140,7 +140,7 @@ export const useSession = defineStore("session", () => {
     if (!document.hidden || lab.busy) await refresh();
     clearTimeout(timer);
     const soon = lab.busy || lab.connection === "lost";
-    timer = setTimeout(() => void loop(), soon ? busyPoll : IDLE_POLL_MS);
+    timer = setTimeout(() => void loop().then(startSetup), soon ? busyPoll : IDLE_POLL_MS);
     busyPoll = Math.min(2 * busyPoll, BUSY_POLL_MS);
   }
 
@@ -212,10 +212,15 @@ export const useSession = defineStore("session", () => {
     if (yes && target !== null) void run("skip", target);
   }
 
-  /** The chapter's setup starts when the student gets here, unless a move is on it already. */
+  /** The chapter's setup starts when the student gets here. */
   function showCover(): void {
     screen.value = { name: "cover" };
-    if (guide.readingCurrent && !lab.busy && lab.state!.setup === "waiting" && !lab.state!.entered) void run("enter");
+    startSetup();
+  }
+  /** Not during another move. So this is also asked after each look at the lab. */
+  function startSetup(): void {
+    if (screen.value?.name !== "cover" || !guide.readingCurrent || lab.busy) return;
+    if (lab.state!.setup === "waiting" && !lab.state!.entered) void run("enter");
   }
   function showCoverOnce(): void {
     if (!guide.readingCurrent) return;

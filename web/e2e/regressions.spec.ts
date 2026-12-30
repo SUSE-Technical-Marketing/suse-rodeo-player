@@ -114,3 +114,17 @@ test("on a narrow window the guide lies over the lab instead of squeezing it", a
   expect(lab_!.width).toBeGreaterThan(600);
   await expect(page.locator("#guide")).toBeVisible();
 });
+
+test("a student who enters just before the lab's setup ends still gets the chapter's setup", async ({ page, lab }) => {
+  let ending = true;
+  await page.route("**/api/state", async (route) => {
+    const answer = await route.fetch();
+    const state = await answer.json();
+    await route.fulfill({ response: answer, json: ending ? { ...state, busy: "prepare", busy_seconds: 1 } : state });
+  });
+  await page.goto(lab.url);
+  await page.getByRole("button", { name: "Enter lab" }).click();
+  await expect(page.getByRole("button", { name: "Start mission" })).toBeDisabled();
+  ending = false;
+  await expect(page.getByRole("button", { name: "Start mission" })).toBeEnabled();
+});

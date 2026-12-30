@@ -20,6 +20,7 @@ const NORMAL_CLOSURE = 1000;
  */
 export class Shell {
   private readonly socket: WebSocket;
+  private readonly early: Uint8Array<ArrayBuffer>[] = [];
   private unacked = 0;
   private promptTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly settled = Promise.withResolvers<boolean>();
@@ -41,6 +42,7 @@ export class Shell {
     this.socket.onopen = () => {
       onState("running");
       this.resize(); // it may have changed since
+      for (const bytes of this.early.splice(0)) this.send(bytes);
     };
     this.socket.onmessage = (event: MessageEvent<ArrayBuffer>) => this.receive(new Uint8Array(event.data));
     this.socket.onclose = (event) => {
@@ -50,8 +52,12 @@ export class Shell {
   }
 
   type(data: string | Uint8Array<ArrayBuffer>): void {
-    if (this.socket.readyState !== WebSocket.OPEN) return;
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+    if (this.socket.readyState === WebSocket.CONNECTING) this.early.push(bytes);
+    else if (this.socket.readyState === WebSocket.OPEN) this.send(bytes);
+  }
+
+  private send(bytes: Uint8Array<ArrayBuffer>): void {
     for (let at = 0; at < bytes.length; at += MAX_MESSAGE) this.socket.send(bytes.subarray(at, at + MAX_MESSAGE));
   }
 
