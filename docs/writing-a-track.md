@@ -82,8 +82,7 @@ Also in the text:
 Every tab has a `title`. Without a `hostname` it is about the lab host.
 A chapter without tabs gets those of the lab's configuration.
 
-**Terminal and editor tabs** are root's, as on Instruqt, and `~` is root's home. In a
-terminal tab, `cmd` starts something else, and the terminal ends with that.
+**Terminal and editor tabs** are root's, as on Instruqt. In a terminal tab, `cmd` starts something else, and the terminal ends with that.
 So this one is a student's:
 
 ```yaml
@@ -97,6 +96,10 @@ The account has to be there. The editor stays root's, and leaves a file its owne
 can keep root for itself: with `"root_tabs": false` in its
 [configuration](configuration.md) every terminal and editor is the student's, whatever
 `cmd` says.
+
+`~` in an editor's `path` is the home of whoever the editor works as: root, or the
+student with `"root_tabs": false`. Beside a student's terminal, give the editor the full
+path, such as `/home/student/website`.
 
 **A website or browser tab:** an address of Instruqt's,
 `https://rancher.manager.${_SANDBOX_ID}.instruqt.io`, is `rancher.manager:443` in
