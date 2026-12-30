@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // A chapter's opening: its name, mission and story, to read while its setup runs.
 import { computed, nextTick, watch, useTemplateRef } from "vue";
-import TroubleshootButton from "@/components/troubleshoot/TroubleshootButton.vue";
 import StatusCard from "@/components/ui/StatusCard.vue";
 import TrackContent from "@/components/ui/TrackContent.vue";
 import { barrier } from "@/lib/flow";
@@ -53,7 +52,6 @@ watch(blocked, async (is) => {
           <button v-if="failed" type="button" class="btn outline" @click="session.run('enter')">Try the setup again</button>
           <span v-else-if="blocked" class="note" role="status"><span class="spin" />Setting up this chapter. The button turns on when that is done.</span>
           <button v-else-if="story" type="button" class="linkbtn" @click="session.leaveCover">Skip the story, show me the tasks</button>
-          <TroubleshootButton v-if="blocked" />
         </div>
         <StatusCard v-if="failed" kind="bad" title="The setup of this chapter failed" :detail="why" />
         <TrackContent v-if="story" class="story" :html="story" />

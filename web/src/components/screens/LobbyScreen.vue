@@ -2,7 +2,6 @@
 // The first visit: the lab's setup and every part of it as it comes up, and what lies ahead.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { HealthItem, Setup } from "@/api/types";
-import TroubleshootButton from "@/components/troubleshoot/TroubleshootButton.vue";
 import AppIcon from "@/components/ui/AppIcon.vue";
 import StatusCard from "@/components/ui/StatusCard.vue";
 import { chapterName, moveFailure, plural } from "@/lib/chapters";
@@ -99,7 +98,6 @@ onBeforeUnmount(() => {
             {{ state.prepared ? "The button turns on when every part of the lab answers." : "The button turns on when the setup is done. That can take several minutes." }}
           </span>
           <button v-if="late && state.prepared && !ready" type="button" class="linkbtn" @click="session.leaveLobby">Continue anyway</button>
-          <TroubleshootButton />
         </div>
       </div>
       <aside>

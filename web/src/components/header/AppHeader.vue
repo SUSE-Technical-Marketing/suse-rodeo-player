@@ -9,6 +9,7 @@ import ChapterTrail from "./ChapterTrail.vue";
 import CredentialsPopover from "./CredentialsPopover.vue";
 import HealthIndicator from "./HealthIndicator.vue";
 import ThemeButton from "./ThemeButton.vue";
+import TroubleshootButton from "./TroubleshootButton.vue";
 
 const lab = useLab();
 const guide = useGuide();
@@ -34,6 +35,7 @@ const heading = computed(() => {
       <template v-if="lab.busy"><span class="spin" />{{ lab.busyLabel }}</template>
     </span>
     <HealthIndicator v-show="session.screen?.name !== 'lobby'" />
+    <TroubleshootButton />
     <CredentialsPopover v-if="lab.state!.credentials" />
     <ThemeButton />
   </header>
