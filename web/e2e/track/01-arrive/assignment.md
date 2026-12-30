@@ -22,6 +22,7 @@ tabs:
 
 * { font-family: 'SUSE', sans-serif; }
 pre, pre *, code, code * { font-family: 'SUSE Mono', monospace; }
+/* A tag in here is only text: <img src="/static/none.png" onerror="window.pwned = 'style'"> */
 .brandmark { letter-spacing: 3px; }
 </style>
 

@@ -28,14 +28,25 @@ export function restoreVariables(html: string): string {
     );
 }
 
-/** Track text may style itself and carry tab buttons, but never run code or submit anything. */
+/**
+ * Takes the <style> blocks out of the HTML. Before sanitizing: DOMPurify drops
+ * a whole block for a tag in one of its comments. The CSS never goes back
+ * into HTML: the page sets it as the text of a style element.
+ */
+function takeStyles(html: string): { html: string; css: string } {
+  const box = document.createElement("template"); // nothing in a template runs or loads
+  box.innerHTML = html;
+  const styles = [...box.content.querySelectorAll("style")];
+  styles.forEach((s) => s.remove());
+  return { html: box.innerHTML, css: styles.map((s) => s.textContent).join("\n") };
+}
+
+/** Track text may carry tab buttons, but never run code or submit anything. */
 function sanitize(html: string): DocumentFragment {
   const clean = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
-    FORCE_BODY: true, // keep a <style> the text starts with
-    ADD_TAGS: ["style"],
     ADD_ATTR: ["target"],
-    FORBID_TAGS: ["form", "input", "textarea", "select"],
+    FORBID_TAGS: ["style", "form", "input", "textarea", "select"],
   });
   return clean ?? document.createDocumentFragment();
 }
@@ -72,9 +83,8 @@ function markCallout(quote: HTMLQuoteElement): void {
 }
 
 export function renderMarkdown(markdown: string): Rendered {
-  const doc = sanitize(restoreVariables(marked.parse(markdown, { async: false }) as string));
-  const styles = [...doc.querySelectorAll("style")];
-  styles.forEach((s) => s.remove());
+  const { html, css } = takeStyles(restoreVariables(marked.parse(markdown, { async: false }) as string));
+  const doc = sanitize(html);
   doc.querySelectorAll("pre").forEach(addCodeBar);
   doc.querySelectorAll("blockquote").forEach(markCallout);
   doc.querySelectorAll("img").forEach((img) => {
@@ -88,7 +98,7 @@ export function renderMarkdown(markdown: string): Rendered {
   });
   const box = document.createElement("div");
   box.append(doc);
-  return { html: box.innerHTML, css: styles.map((s) => s.textContent).join("\n") };
+  return { html: box.innerHTML, css };
 }
 
 export interface RenderedChapter {

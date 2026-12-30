@@ -1,5 +1,9 @@
 // The guide panel: steps, track content, copy and paste, folding, themes.
 import type { Locator } from "@playwright/test";
+import { rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { startBackend } from "./support/backend";
 import { enterLab, expect, goToStep, openStep, run, screen, step, test } from "./support/fixtures";
 
 test.beforeEach(async ({ page, lab }) => enterLab(page, lab));
@@ -61,6 +65,29 @@ test("a track's stylesheets from elsewhere are not asked for", async ({ page }) 
   await goToStep(page, "Leave a mark");
   await expect(step(page, "Leave a mark").locator(".brandmark")).toHaveCSS("letter-spacing", "3px"); // the style is there
   expect(refused).toEqual([]);
+});
+
+test("a real track keeps its own look in every chapter", async ({ page }) => {
+  const track = join(dirname(fileURLToPath(import.meta.url)), "../../internal/track/testdata/suse-virt-rodeo");
+  const real = await startBackend({ track });
+  try {
+    await page.goto(real.url);
+    const { chapters } = (await (await page.request.get(`${real.url}/api/state`)).json()) as { chapters: unknown[] };
+    expect(chapters).toHaveLength(8);
+    for (const chapter of chapters.keys()) {
+      const move = await page.request.post(`${real.url}/api/${chapter ? "skip" : "enter"}`, {
+        headers: { "X-Rodeo-Player": "1" },
+        data: chapter ? { chapter: chapter - 1, target: chapter } : { chapter },
+      });
+      expect(move.ok()).toBe(true);
+      await expect.poll(async () => (await (await page.request.get(`${real.url}/api/state`)).json()).busy).toBeNull();
+      await page.reload();
+      await expect(page.locator(".content .story").first()).toHaveCSS("border-left", "5px solid rgb(212, 175, 55)");
+    }
+  } finally {
+    real.stop();
+    rmSync(real.home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
 });
 
 test("pale track colours are made readable in each theme", async ({ page }) => {

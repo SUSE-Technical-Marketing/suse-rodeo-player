@@ -1,7 +1,6 @@
 # suse-virt-rodeo fixture
 
-Front matter and the button / Instruqt-Var lines of each chapter's
-`assignment.md`, copied from SUSE-Technical-Marketing/suse-virt-rodeo at
-77022fd (2026-11-25). The story HTML is left out. `scripts.json` lists which
-`<kind>-kvm-host` scripts each chapter has; tests/test_player_runner.py
-generates tiny stand-ins for them.
+Each chapter's `assignment.md`, unchanged, from
+SUSE-Technical-Marketing/SUSE-Virtualization-rodeo at 1f3c7a2 (2026-12-09).
+`golden.json` next to this directory holds what the player's first, Python
+version (rodeo-cli 197a760, `rodeo/player`) made of them.
