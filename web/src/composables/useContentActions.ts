@@ -18,7 +18,10 @@ function flash(button: HTMLElement, message: string): void {
 }
 
 function codeOf(button: HTMLElement): string {
-  return button.closest(".my-3")?.querySelector("pre")?.innerText.replace(/\n$/, "") ?? "";
+  const pre = button.closest(".my-3")?.querySelector("pre");
+  // Numbered lines are blocks: innerText would add a new line to the one they have.
+  const text = pre?.querySelector(".code-line") ? pre.textContent : pre?.innerText;
+  return text?.replace(/\n$/, "") ?? "";
 }
 
 /**

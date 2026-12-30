@@ -71,6 +71,12 @@ login --password [[ Instruqt-Var key="LAB_PASSWORD" hostname="kvm-host" ]]
 Welcome back
 ```
 
+```yaml,line-numbers,wrap
+name: lab
+
+password: [[ Instruqt-Var key="LAB_PASSWORD" hostname="kvm-host" ]] # a line that is far too long for the guide a line that is far too long for the guide a line that is far too long for the guide a line that is far too long for the guide a line that is far too long for the guide
+```
+
 <span class="brandmark" style="color: #eeeeee">Pale words from the brand</span>
 
 ![A dot](../assets/dot.png)

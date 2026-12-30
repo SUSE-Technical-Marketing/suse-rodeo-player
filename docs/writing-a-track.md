@@ -66,7 +66,9 @@ Also in the text:
   set. See [variables](#what-a-tracks-scripts-can-use).
 - A code block has a **Copy** button. Words after its language, with commas and no spaces,
   change that: `run`, as in ` ```bash,run `, adds **Paste in terminal**, and `nocopy`
-  takes **Copy** away. Mark only commands with `run`, not output or a file's text.
+  takes **Copy** away. `wrap` breaks long lines instead of scrolling sideways, and
+  `line-numbers` numbers the lines; a copy does not have the numbers. Mark only commands
+  with `run`, not output or a file's text.
 - A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or
   `[!CAUTION]` is a coloured note.
 - A `<style>` block styles the text of its chapter, and nothing else on the page. The

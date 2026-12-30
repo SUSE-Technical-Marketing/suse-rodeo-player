@@ -10,11 +10,13 @@ test("other escaped markup stays text", () => {
   expect(restoreVariables("&lt;script&gt;")).toBe("&lt;script&gt;");
 });
 
-test("a code block says which buttons it gets", () => {
-  const both = { copy: true, run: true }, copyOnly = { copy: true, run: false };
-  for (const c of ["language-bash,run", "language-bash,wrap,run", "language-run", "hljs language-txt,run"]) expect(codeOptions(c)).toEqual(both);
-  // Only the whole word counts.
-  for (const c of ["", "language-bash", "language-txt", "language-runner", "language-bash,prerun", "run"]) expect(codeOptions(c)).toEqual(copyOnly);
-  expect(codeOptions("language-bash,nocopy")).toEqual({ copy: false, run: false });
-  expect(codeOptions("language-bash,nocopy,run")).toEqual({ copy: false, run: true });
+test("a code block's opening line says how it looks and which buttons it gets", () => {
+  const plain = { copy: true, run: false, wrap: false, numbers: false };
+  const run = { ...plain, run: true };
+  // Only a whole word counts.
+  for (const c of ["", "language-bash", "language-txt", "language-runner", "language-bash,prerun", "run"]) expect(codeOptions(c)).toEqual(plain);
+  for (const c of ["language-bash,run", "language-run", "hljs language-txt,run"]) expect(codeOptions(c)).toEqual(run);
+  expect(codeOptions("language-bash,wrap,run")).toEqual({ ...run, wrap: true });
+  expect(codeOptions("language-bash,nocopy")).toEqual({ ...plain, copy: false });
+  expect(codeOptions("language-bash,nocopy,run,line-numbers,wrap")).toEqual({ copy: false, run: true, wrap: true, numbers: true });
 });

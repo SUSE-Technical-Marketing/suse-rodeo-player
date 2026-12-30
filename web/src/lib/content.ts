@@ -55,17 +55,52 @@ function sanitize(html: string): DocumentFragment {
  * What a code block's opening line asks for, as in ```bash,wrap,run. marked
  * keeps that line as the class. A block without a language is known too: ```run.
  */
-export function codeOptions(className: string): { copy: boolean; run: boolean } {
+export function codeOptions(className: string): { copy: boolean; run: boolean; wrap: boolean; numbers: boolean } {
   const words = /(?:^|\s)language-(\S+)/.exec(className)?.[1]?.split(",") ?? [];
-  return { copy: !words.includes("nocopy"), run: words.includes("run") };
+  return {
+    copy: !words.includes("nocopy"),
+    run: words.includes("run"),
+    wrap: words.includes("wrap"),
+    numbers: words.includes("line-numbers"),
+  };
 }
 
-function addCodeBar(pre: HTMLPreElement): void {
+/**
+ * Puts each line in an element of its own, which the style sheet numbers: so
+ * the numbers are not in the text. A variable's value stays in one piece.
+ */
+function splitLines(code: Element): void {
+  const lines: HTMLElement[] = [];
+  const next = () => {
+    const line = document.createElement("span");
+    line.className = "code-line";
+    lines.push(line);
+    return line;
+  };
+  let line = next();
+  for (const node of [...code.childNodes]) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      line.append(node);
+      continue;
+    }
+    for (const part of (node.textContent ?? "").split(/(?<=\n)/)) {
+      line.append(part);
+      if (part.endsWith("\n")) line = next();
+    }
+  }
+  if (!line.hasChildNodes()) lines.pop(); // the text ends with a new line
+  code.replaceChildren(...lines);
+}
+
+function dressCodeBlock(pre: HTMLPreElement): void {
+  const code = pre.querySelector("code");
+  const { copy, run, wrap: wrapped, numbers } = codeOptions(code?.className ?? "");
+  if (wrapped) pre.classList.add("code-wrap");
+  if (code && numbers) splitLines(code);
   // The track format's own wrapper (div.my-3, bar first): tracks style it.
   if (pre.parentElement?.classList.contains("my-3")) return;
   const wrap = document.createElement("div");
   wrap.className = "my-3";
-  const { copy, run } = codeOptions(pre.querySelector("code")?.className ?? "");
   const copyButton =
     `<button type="button" class="copy" title="Copy to clipboard" aria-label="Copy to clipboard">${iconSvg("copy")}<span class="label">Copy</span></button>`;
   const runButton =
@@ -95,7 +130,7 @@ function markCallout(quote: HTMLQuoteElement): void {
 export function renderMarkdown(markdown: string): Rendered {
   const { html, css } = takeStyles(restoreVariables(marked.parse(markdown, { async: false }) as string));
   const doc = sanitize(html);
-  doc.querySelectorAll("pre").forEach(addCodeBar);
+  doc.querySelectorAll("pre").forEach(dressCodeBlock);
   doc.querySelectorAll("blockquote").forEach(markCallout);
   doc.querySelectorAll("img").forEach((img) => {
     img.loading = "lazy";
