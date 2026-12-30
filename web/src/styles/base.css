@@ -1,5 +1,8 @@
 @font-face { font-family: "SUSE"; font-style: normal; font-weight: 100 800; font-display: swap;
   src: url(../assets/suse.woff2) format("woff2"); }
+/* Not in --mono: only tracks ask for it. */
+@font-face { font-family: "SUSE Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
+  src: url(../assets/suse-mono.woff2) format("woff2"); }
 
 /* Tokens. Light is SUSE fog and pine; dark is deep pine, never plain black.
    Jungle green (--go) is kept for the one action that matters: Check.

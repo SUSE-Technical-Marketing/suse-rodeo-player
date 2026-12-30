@@ -70,8 +70,8 @@ internal/vars/          the guide's variables and the `agent` command
 web/                    the page (Vue 3); see web/README.md
 ```
 
-`internal/track/testdata/golden.json` holds what the Python version made of a real
-track and of headings in six languages. It is a reference: do not regenerate it.
+`internal/track/testdata/golden.json` holds what the Python version made of a sample
+chapter and of headings in six languages. It is a reference: do not regenerate it.
 
 ## Release
 

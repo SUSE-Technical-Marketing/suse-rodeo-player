@@ -15,12 +15,12 @@
 .content th, .content td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
 .content th { background: var(--sunk); font-weight: 650; }
 .content blockquote { margin: 1em 0; padding: 2px 16px; border-left: 3px solid var(--line-2); color: var(--ink-2); }
-.content code { font-family: var(--mono); font-size: 13px; }
+.content code { font-size: 13px; }
+:where(.content) code { font-family: var(--mono); } /* a track may choose another */
 .content :not(pre) > code:not(.rodeo-var) { background: var(--sunk); border: 1px solid var(--line); padding: 1px 5px;
   border-radius: 4px; }
 .content pre { background: var(--sunk); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto;
   border-radius: var(--r-sm); margin: 0; line-height: 1.5; }
-.content pre code { font-family: var(--mono); }
 /* Code blocks get the track format's wrapper (div.my-3, copy bar first) so the
    track's own .cred styles keep working; ours stay low specificity. */
 .my-3 { position: relative; margin: .8em 0; }

@@ -9,400 +9,116 @@
  },
  "chapters": [
   {
-   "dir": "01-the-arrival-welcome",
-   "slug": "the-arrival-welcome",
-   "title": "<span id=\"assignment.7\" lang=\"en\" hist=\"vertrex-bank\">🏦 Chapter 1: The Arrival</span>",
-   "teaser": "<span id=\"assignment.8\" lang=\"en\" hist=\"vertrex-bank\">Vertex Trust Bank is drowning in legacy <span id=\"ch1.intro1.1\" lang=\"nolang\" no>hypervisor</span> costs. Step into the boardroom, take command of SUSE Virtualization, and inspect your new command center.</span>",
+   "dir": "01-the-first-day",
+   "slug": "the-first-day",
+   "title": "<span id=\"sample.1\" lang=\"en\" hist=\"bakery\">🥐 Chapter 1: The Baker's First Day</span>",
+   "teaser": "<span id=\"sample.2\" lang=\"en\" hist=\"bakery\">A teaser with a <span id=\"sample.3\" lang=\"nolang\" no>span</span> that goes on over three lines.</span>",
    "difficulty": "basic",
    "tabs": [
     {
-     "title": "SUSE Virtualization UI",
+     "title": "Shop UI",
      "type": "service",
      "port": 8443
     },
     {
-     "title": "Cluster Terminal",
+     "title": "Shop Terminal",
      "type": "terminal",
      "port": null
     },
     {
-     "title": "Rancher Prime UI",
+     "title": "Oven UI",
      "type": "service",
      "port": 30002
     }
    ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n> <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n\nNavigate to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  tab and log in using your credentials.\n\nOpen the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button>, log in with the same credentials, and select **Virtualization Management** from the left menu.\n\n5. Below it you can see the registration instructions. Follow them, and remember to select **Insecure Skip TLS Verify** when editing the <b class=\"highlightcopy\">cluster-registration-url</b> setting. This should be done in <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>.\n\n6. Switch back to <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button> and click on \"Harvester Clusters\" on the top left of the UI.\n\nYou will spend most of this mission in the UI, but an architect always verifies their emergency access. Click on the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> tab and run one command to check that your connection to the underlying Kubernetes engine is active:\n\nThe <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> already shows information about the storage health, but it is also possible to access the SUSE Storage (Longhorn) dashboard by enabling the **Extension developer features**:\n\nNew to Kubernetes? **Skip ahead freely**: everything that matters is in the UI. If you want to peek at the machinery, run these extra checks in the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>:\n",
+   "body": "🥐 Chapter 1: The Baker's First Day\n==========================\n\n<style type=\"text/css\">\n  * { font-family: suse; }\n  .story { border-left: 5px solid #d4af37; }\n  /* a tag in a comment: only code blocks inside <div class=\"cred\"> */\n  .cred > div { margin: 0; }\n</style>\n\n<img class=\"logos\" alt=\"Welcome!\" src=\"../assets/welcome.png\"/>\n\n<div id=\"101\" class=\"story\">\n\nThe oven of <b class=\"shop\">The Sample Bakery</b> is cold. *\"We need breads by noon,\"* says the baker.\n\n</div>\n\n\nThis span opens here and ends below another heading.\n\n## <b class=\"hovereffect\">What is dough?</b>\n\n- **Flour + water/salt**: nested tags in a list\n- <span class=\"danger\">A span that stays, with one that goes</span>\n\n| Before | After |\n|--------|-------|\n| cold | warm |\n\n<div class=\"missionbox\">\n\n## 🎯 Objectives\n\n1. Open the shop\n2. Light the oven\n\n</div>\n\n\n> [!NOTE]\n> A callout inside a span.\n\n\n🔐 Login Credentials\n=============================\n\nYour credentials:\n\n\nPassword:\n\n<div class=\"cred\">\n\n```txt\n<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n```\n\n</div>\n\nNobody set this one: <span class=\"rodeo-var-missing\">NOT_SET not set</span>.\n\n- in a tag: <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n- with a path: [the oven](https://rancher.lab.example/dashboard?a=1)\n- on a port without a tab: /x\n- not in a tag: <code class=\"rodeo-var\" title=\"Click to copy\">k7q2mx</code>\n\nWhat happens in an oven?\n========================\n\nA plain section, which belongs to the task after it.\n\n📊 Task 1: Open the shop\n===================================================\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">Shop UI</button>  tab, or the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Shop Terminal</button>, or the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Oven UI</button>.\n\n![open.gif](../assets/open.gif)\n\nNotice the <img class=\"embedded_img\" desc=\"three dots\" src=\"../assets/dots.png\"/> at the end.\n\n# Task 2 - Light the oven\n\n```bash,wrap,run\n# a comment, not a heading\nif [[ \"${OVEN}\" ==  \"\" ]]; then\n  echo \"cold\" > /tmp/oven\nfi\n```\n\n~~~\nNot a heading either\n====================\n~~~\n\n<div style='align: middle; margin: 15px;'>\n  <img class=\"animatedgif\" src=\"../assets/oven.gif\"/>\n</div>\n\n💾 Bonus Drill: knead by hand (optional)\n====================================================================\n\n1. Set the **Name** to\n<div class=\"cred\">\n\n```txt\nsample-dough\n```\n\n</div>\n\n2. Click **Create**\n\n💼 Why does this matter?\n========================\n\nBecause bread is good.\n\n📚 More information\n===================\n\n- [Documentation](https://example.com/)\n\n<script>\n  document.title = \"not run\";\n</script>\n",
    "name": [
     1,
-    "The Arrival"
+    "The Baker's First Day"
    ],
    "outline": {
     "sections": [
      {
-      "kind": "section",
-      "title": "",
-      "name": "",
+      "kind": "cover",
+      "title": "Chapter 1: The Baker's First Day",
+      "name": "The Baker's First Day",
       "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n> <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n\nNavigate to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  tab and log in using your credentials.\n\nOpen the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button>, log in with the same credentials, and select **Virtualization Management** from the left menu.\n\n5. Below it you can see the registration instructions. Follow them, and remember to select **Insecure Skip TLS Verify** when editing the <b class=\"highlightcopy\">cluster-registration-url</b> setting. This should be done in <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>.\n\n6. Switch back to <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Rancher Prime UI</button> and click on \"Harvester Clusters\" on the top left of the UI.\n\nYou will spend most of this mission in the UI, but an architect always verifies their emergency access. Click on the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> tab and run one command to check that your connection to the underlying Kubernetes engine is active:\n\nThe <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> already shows information about the storage health, but it is also possible to access the SUSE Storage (Longhorn) dashboard by enabling the **Extension developer features**:\n\nNew to Kubernetes? **Skip ahead freely**: everything that matters is in the UI. If you want to peek at the machinery, run these extra checks in the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>:"
+      "markdown": "<style type=\"text/css\">\n  * { font-family: suse; }\n  .story { border-left: 5px solid #d4af37; }\n  /* a tag in a comment: only code blocks inside <div class=\"cred\"> */\n  .cred > div { margin: 0; }\n</style>\n\n<img class=\"logos\" alt=\"Welcome!\" src=\"../assets/welcome.png\"/>\n\n<div id=\"101\" class=\"story\">\n\nThe oven of <b class=\"shop\">The Sample Bakery</b> is cold. *\"We need breads by noon,\"* says the baker.\n\n</div>\n\n\nThis span opens here and ends below another heading.\n\n## <b class=\"hovereffect\">What is dough?</b>\n\n- **Flour + water/salt**: nested tags in a list\n- <span class=\"danger\">A span that stays, with one that goes</span>\n\n| Before | After |\n|--------|-------|\n| cold | warm |\n\n<div class=\"missionbox\">\n\n## 🎯 Objectives\n\n1. Open the shop\n2. Light the oven\n\n</div>\n\n\n> [!NOTE]\n> A callout inside a span."
+     },
+     {
+      "kind": "credentials",
+      "title": "Login Credentials",
+      "name": "Login Credentials",
+      "number": null,
+      "markdown": "Your credentials:\n\n\nPassword:\n\n<div class=\"cred\">\n\n```txt\n<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n```\n\n</div>\n\nNobody set this one: <span class=\"rodeo-var-missing\">NOT_SET not set</span>.\n\n- in a tag: <a href=\"https://hv.lab.example/\">https://hv.lab.example/</a>\n- with a path: [the oven](https://rancher.lab.example/dashboard?a=1)\n- on a port without a tab: /x\n- not in a tag: <code class=\"rodeo-var\" title=\"Click to copy\">k7q2mx</code>"
+     },
+     {
+      "kind": "section",
+      "title": "What happens in an oven?",
+      "name": "What happens in an oven?",
+      "number": null,
+      "markdown": "A plain section, which belongs to the task after it."
+     },
+     {
+      "kind": "task",
+      "title": "Task 1: Open the shop",
+      "name": "Open the shop",
+      "number": 1,
+      "markdown": "Go to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">Shop UI</button>  tab, or the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Shop Terminal</button>, or the <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"2\">Oven UI</button>.\n\n![open.gif](../assets/open.gif)\n\nNotice the <img class=\"embedded_img\" desc=\"three dots\" src=\"../assets/dots.png\"/> at the end."
+     },
+     {
+      "kind": "task",
+      "title": "Task 2 - Light the oven",
+      "name": "Light the oven",
+      "number": 2,
+      "markdown": "```bash,wrap,run\n# a comment, not a heading\nif [[ \"${OVEN}\" ==  \"\" ]]; then\n  echo \"cold\" > /tmp/oven\nfi\n```\n\n~~~\nNot a heading either\n====================\n~~~\n\n<div style='align: middle; margin: 15px;'>\n  <img class=\"animatedgif\" src=\"../assets/oven.gif\"/>\n</div>"
+     },
+     {
+      "kind": "optional",
+      "title": "Bonus Drill: knead by hand (optional)",
+      "name": "Bonus Drill: knead by hand",
+      "number": null,
+      "markdown": "1. Set the **Name** to\n<div class=\"cred\">\n\n```txt\nsample-dough\n```\n\n</div>\n\n2. Click **Create**"
+     },
+     {
+      "kind": "why",
+      "title": "Why does this matter?",
+      "name": "Why does this matter?",
+      "number": null,
+      "markdown": "Because bread is good."
+     },
+     {
+      "kind": "more",
+      "title": "More information",
+      "name": "More information",
+      "number": null,
+      "markdown": "- [Documentation](https://example.com/)\n\n<script>\n  document.title = \"not run\";\n</script>"
      }
     ],
     "steps": [
      {
       "kind": "task",
-      "name": "",
+      "name": "Open the shop",
       "number": 1,
       "sections": [
-       0
+       2,
+       3
       ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "02-the-subterranean-divide-cluster-prep",
-   "slug": "the-subterranean-divide-cluster-prep",
-   "title": "<span id=\"assignment.12\" lang=\"en\" hist=\"vertrex-bank\">🛗 Chapter 2: The Subterranean Divide</span>",
-   "teaser": "<span lang=\"en\" hist=\"vertrex-bank\" id=\"ts2\">Two hardware silos, two teams that barely speak. Descend into the datacenter, map the node topology, and give every disk in the fabric a price tag the bank can live with.</span>",
-   "difficulty": "basic",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to the left-hand menu, and click on **Hosts**.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , select **Namespaces** from the left-hand menu. You will notice <b class=\"highlightcopy\">prod</b> already sitting in the list. The platform team provisioned it before you arrived, and it is where the bank's production workloads will live.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Advanced > Storage Classes** and click on <b class=\"highlightcopy\">harvester-longhorn</b>.\n\n1. Go to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and SSH into one of the SUSE Virtualization hosts:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , under **Advanced > Storage Classes**:\n\nNew to Kubernetes? **Skip ahead freely.** If you are curious, everything you just did in the UI is also visible through the Kubernetes API, open the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :\n",
-   "name": [
-    2,
-    "The Subterranean Divide"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to the left-hand menu, and click on **Hosts**.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , select **Namespaces** from the left-hand menu. You will notice <b class=\"highlightcopy\">prod</b> already sitting in the list. The platform team provisioned it before you arrived, and it is where the bank's production workloads will live.\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Advanced > Storage Classes** and click on <b class=\"highlightcopy\">harvester-longhorn</b>.\n\n1. Go to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and SSH into one of the SUSE Virtualization hosts:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , under **Advanced > Storage Classes**:\n\nNew to Kubernetes? **Skip ahead freely.** If you are curious, everything you just did in the UI is also visible through the Kubernetes API, open the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :"
-     }
-    ],
-    "steps": [
+     },
      {
       "kind": "task",
-      "name": "",
-      "number": 1,
+      "name": "Light the oven",
+      "number": 2,
       "sections": [
-       0
+       4
       ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "03-the-flash-crash-first-vm",
-   "slug": "the-flash-crash-first-vm",
-   "title": "<span id=\"assignment.33\" lang=\"en\" hist=\"vertrex-bank\">⚡ Chapter 3: The Flash Crash</span>",
-   "teaser": "<span id=\"assignment.34\" lang=\"en\" hist=\"vertrex-bank\">The Asian markets are melting down and the quants need a calculation engine NOW. Deploy a fully configured VM with storage and credentials in minutes, not days.</span>",
-   "difficulty": "basic",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Images** on the left side panel, and confirm that the base **SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2** operating system image is present and marked as **Active**.\n\nMonitor the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  until the virtual machine transitions to the **Running** state.\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, back in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , look at what the platform actually created for you:\n",
-   "name": [
-    3,
-    "The Flash Crash"
-   ],
-   "outline": {
-    "sections": [
+     },
      {
-      "kind": "section",
-      "title": "",
-      "name": "",
+      "kind": "optional",
+      "name": "Bonus Drill: knead by hand",
       "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nGo to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Images** on the left side panel, and confirm that the base **SLES-16.0-Minimal-VM.x86_64-Cloud-GM.qcow2** operating system image is present and marked as **Active**.\n\nMonitor the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  until the virtual machine transitions to the **Running** state.\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, back in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , look at what the platform actually created for you:"
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
       "sections": [
-       0
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "04-the-rising-tide-live-migration",
-   "slug": "the-rising-tide-live-migration",
-   "title": "<span id=\"assignment.65\" lang=\"en\" hist=\"vertrex-bank\">🌊 Chapter 4: The Rising Tide</span>",
-   "teaser": "<span id=\"assignment.66\" lang=\"en\" hist=\"vertrex-bank\">A coolant leak is flooding the rack hosting the Payment Gateway. Execute a zero-downtime live migration before the hardware shorts out, while transactions keep flowing.</span>",
-   "difficulty": "intermediate",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines**:\n\nSwitch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> . You need a continuous heartbeat monitor to prove the network connection remains unbroken during the evacuation.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> 'ping 192.168.122.1'\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines** and locate the following instance:\n\nImmediately switch back to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  tab and watch the ping sequence.\n\nBack in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , the **Node** column for <b class=\"highlightcopy\">webserver-prod</b> now shows a **different node** than the one you wrote down. The gateway physically moved while its customers never noticed.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> \"hostname && uptime\"\n\nReturn to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> . Locate the virtual machine you paused earlier:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Hosts**:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise: every migration is itself a Kubernetes object, which means it is auditable. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :\n",
-   "name": [
-    4,
-    "The Rising Tide"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines**:\n\nSwitch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> . You need a continuous heartbeat monitor to prove the network connection remains unbroken during the evacuation.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> 'ping 192.168.122.1'\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Virtual Machines** and locate the following instance:\n\nImmediately switch back to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  tab and watch the ping sequence.\n\nBack in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , the **Node** column for <b class=\"highlightcopy\">webserver-prod</b> now shows a **different node** than the one you wrote down. The gateway physically moved while its customers never noticed.\n\nssh -o StrictHostKeyChecking=accept-new  sles@<span class=\"rodeo-var-missing\">PAYMENT_GATEWAY_IP not set</span> \"hostname && uptime\"\n\nReturn to the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> . Locate the virtual machine you paused earlier:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , go to **Hosts**:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise: every migration is itself a Kubernetes object, which means it is auditable. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> :"
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
-      "sections": [
-       0
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "05-the-invisible-intruder-networking",
-   "slug": "the-invisible-intruder-networking",
-   "title": "<span id=\"assignment.100\" lang=\"en\" hist=\"vertrex-bank\">🕵️ Chapter 5: The Invisible Intruder</span>",
-   "teaser": "<span id=\"assignment.101\" lang=\"en\" hist=\"vertrex-bank\">A 2 AM security alert. The public web server shares a flat network with the bank's most sensitive database. Build a software-defined vault and lock the database inside.</span>",
-   "difficulty": "intermediate",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Networks** in the left menu, then select **Cluster Network Configuration**:\n\n**An extra isolated network is needed for QA: Kubernetes network policies.** We need to be able to replicate this setup in QA to make sure there are no surprises when moving into production, apply a strict policy that drops unauthorized traffic at the pod level, underneath the VLAN isolation. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , apply a default deny-all ingress policy to the secure namespace:\n",
-   "name": [
-    5,
-    "The Invisible Intruder"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> , navigate to **Networks** in the left menu, then select **Cluster Network Configuration**:\n\n**An extra isolated network is needed for QA: Kubernetes network policies.** We need to be able to replicate this setup in QA to make sure there are no surprises when moving into production, apply a strict policy that drops unauthorized traffic at the pod level, underneath the VLAN isolation. In the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , apply a default deny-all ingress policy to the secure namespace:"
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
-      "sections": [
-       0
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "06-the-unthinkable-error-snapshots",
-   "slug": "the-unthinkable-error-snapshots",
-   "title": "<span id=\"assignment.116\" lang=\"en\" hist=\"vertrex-bank\">⏪ Chapter 6: The Unthinkable Error</span>",
-   "teaser": "<span id=\"assignment.117\" lang=\"en\" hist=\"vertrex-bank\">A slipped cursor just deleted a $100M settlement record. Turn back the clock with VM snapshots, verify the recovery in a safe staging clone, then make protection permanent with scheduled off-cluster backups.</span>",
-   "difficulty": "intermediate",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , log into the virtual machine (it may take a couple of minutes until the VM starts):\n\n**Now capture the baseline.** Switch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nReturn to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and simulate the junior admin's terrible mistake:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> .\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n",
-   "name": [
-    6,
-    "The Unthinkable Error"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn the </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button> , log into the virtual machine (it may take a couple of minutes until the VM starts):\n\n**Now capture the baseline.** Switch to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nReturn to the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  and simulate the junior admin's terrible mistake:\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> .\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :\n\nIn the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button> :"
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
-      "sections": [
-       0
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "07-the-stampede-automation",
-   "slug": "the-stampede-automation",
-   "title": "<span id=\"assignment.138\" lang=\"en\" no>🤠 Chapter 7: The Stampede</span>",
-   "teaser": "<span id=\"assignment.139\" lang=\"en\" hist=\"vertrex-bank\">The markets are in freefall and the quants need the calculation fleet scaled from three nodes to five, now. Forge a golden VM template and stamp out identical machines on demand.</span>",
-   "difficulty": "intermediate",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to **Advanced > Templates** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  go to **Virtual Machines** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to the **Virtual Machines** section:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, prove in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  that the UI, the fleet, and the API all agree:\n",
-   "name": [
-    7,
-    "The Stampede"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\nIn </span> <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to **Advanced > Templates** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  go to **Virtual Machines** and click **Create**, then fill in the following details:\n\nIn  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>  navigate to the **Virtual Machines** section:\n\nNew to Kubernetes? **Skip ahead freely.** Otherwise, prove in the  <button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"1\">Cluster Terminal</button>  that the UI, the fleet, and the API all agree:"
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
-      "sections": [
-       0
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "dir": "08-a-new-horizon-whats-next",
-   "slug": "a-new-horizon-whats-next",
-   "title": "<span id=\"assignment.158\" lang=\"en\" no>🌅 Chapter 8: A New Horizon</span>",
-   "teaser": "<span id=\"assignment.159\" lang=\"en\" hist=\"vertrex-bank\">The bank runs entirely on <span id=\"ch1.intro1.2\" lang=\"nolang\" no>SUSE Virtualization</span>. Take a victory lap, review everything you mastered, and chart where your new skills can take your own datacenter.</span>",
-   "difficulty": "basic",
-   "tabs": [
-    {
-     "title": "SUSE Virtualization UI",
-     "type": "service",
-     "port": 8443
-    },
-    {
-     "title": "Cluster Terminal",
-     "type": "terminal",
-     "port": null
-    },
-    {
-     "title": "Rancher Prime UI",
-     "type": "service",
-     "port": 30002
-    }
-   ],
-   "body": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n- **Take a final inventory of the empire you built.** Tour the </span><button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>: the **Virtual Machines** page, the **Networks** you defined, the **Templates** blueprint, and the **Backup & Snapshot** history: every crisis of the week left its mark here.\n",
-   "name": [
-    8,
-    "A New Horizon"
-   ],
-   "outline": {
-    "sections": [
-     {
-      "kind": "section",
-      "title": "",
-      "name": "",
-      "number": null,
-      "markdown": "<code class=\"rodeo-var\" title=\"Click to copy\">&lt;b&gt;pw&amp;&#x27;&quot;&lt;/b&gt;</code>\n\n- **Take a final inventory of the empire you built.** Tour the </span><button type=\"button\" class=\"rodeo-tab-button\" data-tab=\"0\">SUSE Virtualization UI</button>: the **Virtual Machines** page, the **Networks** you defined, the **Templates** blueprint, and the **Backup & Snapshot** history: every crisis of the week left its mark here."
-     }
-    ],
-    "steps": [
-     {
-      "kind": "task",
-      "name": "",
-      "number": 1,
-      "sections": [
-       0
+       5
       ]
      }
     ]
