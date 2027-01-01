@@ -66,6 +66,7 @@ function prepare(home: string, { noTrack = false, track = join(here, "../track")
     track_dir: noTrack ? join(home, "empty") : track,
     state_dir: join(home, "state"),
     credentials_file: file("credentials.json", JSON.stringify([{ label: "Product", user: "admin", password: "pw-123" }])),
+    credential_variables: [{ label: "Shop", user: "SHOP_USER", password: "SHOP_PASSWORD" }], // chapter 2 sets them
     guide_url: noTrack ? "https://example.com/guide" : "",
     machines: { away: { student: "nobody@machine.invalid" } },
     tab_urls: { "8443": "/product/", "8080": "/website/", "rancher.kvm-host:443": "/rancher/" },

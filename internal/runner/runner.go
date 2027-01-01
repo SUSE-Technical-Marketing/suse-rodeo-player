@@ -329,17 +329,50 @@ func (r *Runner) SetVariables(values map[string]string) error {
 	return vars.Set(r.varsFile, "", values)
 }
 
-// Render gives a chapter's text for the page.
-func (r *Runner) Render(chapter int) (string, error) {
+// lookup gives the variables as the track asks for them, by machine and name.
+func (r *Runner) lookup() (func(hostname, key string) (string, bool), error) {
 	values, err := r.Variables()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	value := func(hostname, key string) (string, bool) {
+	return func(hostname, key string) (string, bool) {
 		if r.cfg.Local(hostname) {
 			hostname = r.cfg.Host
 		}
 		return vars.Get(values, hostname, key)
+	}, nil
+}
+
+// Credential is a sign-in to one of the lab's products.
+type Credential struct {
+	Label    string `json:"label"`
+	User     string `json:"user"`
+	Password string `json:"password"`
+}
+
+// Credentials are the sign-ins that scripts have set so far. One that is not
+// complete yet is left out: half of it is no use to the student.
+func (r *Runner) Credentials() ([]Credential, error) {
+	value, err := r.lookup()
+	if err != nil {
+		return nil, err
+	}
+	var list []Credential
+	for _, v := range r.cfg.CredentialVariables {
+		user, _ := value(v.Machine, v.User)
+		password, _ := value(v.Machine, v.Password)
+		if user != "" && password != "" {
+			list = append(list, Credential{Label: v.Label, User: user, Password: password})
+		}
+	}
+	return list, nil
+}
+
+// Render gives a chapter's text for the page.
+func (r *Runner) Render(chapter int) (string, error) {
+	value, err := r.lookup()
+	if err != nil {
+		return "", err
 	}
 	return track.Render(r.Chapters[chapter].Body, value, r.cfg.TabURL), nil
 }

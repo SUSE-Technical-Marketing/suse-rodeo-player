@@ -21,6 +21,7 @@ import (
 
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/config"
 	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/track"
+	"github.com/SUSE-Technical-Marketing/suse-rodeo-player/internal/vars"
 )
 
 const (
@@ -473,6 +474,45 @@ func TestALabWithoutChapters(t *testing.T) {
 	if got := l.get("/api/credentials").Body.String(); got != `{"credentials":[]}` {
 		t.Error(got)
 	}
+}
+
+func TestCredentialsFromVariables(t *testing.T) {
+	l := newLab(t, func(_ string, c *config.Config) {
+		c.Machines = map[string]config.Machine{"vega": {}}
+		c.CredentialVariables = []config.CredentialVariables{
+			{Label: "Rancher", User: "ADMIN", Password: "PW"},
+			{Label: "Harbor", Machine: "vega", User: "ADMIN", Password: "PW"},
+		}
+	})
+	want := func(list string) {
+		t.Helper()
+		if got := l.get("/api/credentials").Body.String(); got != `{"credentials":[`+list+`]}` {
+			t.Error(got)
+		}
+		if got := l.state().Credentials; got != (list != "") {
+			t.Errorf("credentials: %v in the state", got)
+		}
+	}
+	set := func(machine string, values map[string]string) {
+		t.Helper()
+		if err := vars.Set(l.dir+"/state/vars.json", machine, values); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want("")
+	set("kvm-host", map[string]string{"ADMIN": "admin"})
+	want("") // no password yet
+	set("vega", map[string]string{"ADMIN": "harbor", "PW": ""})
+	want("")
+	set("kvm-host", map[string]string{"PW": "one"})
+	want(`{"label":"Rancher","user":"admin","password":"one"}`) // and not for vega
+	set("vega", map[string]string{"PW": "two"})
+	want(`{"label":"Rancher","user":"admin","password":"one"},{"label":"Harbor","user":"harbor","password":"two"}`)
+
+	l.cfg.CredentialsFile = l.dir + "/credentials.json"
+	write(t, l.cfg.CredentialsFile, `[{"label": "Fixed", "user": "a", "password": "b"}]`)
+	set("vega", map[string]string{"PW": ""})
+	want(`{"label":"Fixed","user":"a","password":"b"},{"label":"Rancher","user":"admin","password":"one"}`)
 }
 
 func TestTabAddresses(t *testing.T) {

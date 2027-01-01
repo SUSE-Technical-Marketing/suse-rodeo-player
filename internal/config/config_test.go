@@ -45,6 +45,10 @@ func TestParse(t *testing.T) {
 		`{"track_dir": "t", "state_dir": "s", "machines": {"a": {"root": "x"}}}`:                                                                                                            "root",
 		`{"track_dir": "t", "state_dir": "s", "lab_tabs": [{"title": "T", "type": "terminal", "hostname": "vega"}]}`:                                                                        "only kvm-host",
 		`{"track_dir": "t", "state_dir": "s", "root_tabs": false, "machines": {"vega": {"scripts": "x"}}, "lab_tabs": [{"type": "code", "hostname": "vega"}]}`:                              "no address for the student",
+		`{"track_dir": "t", "state_dir": "s", "credential_variables": [{"user": "U", "password": "P"}]}`:                                                                                    "label is missing",
+		`{"track_dir": "t", "state_dir": "s", "credential_variables": [{"label": "L", "user": "U"}]}`:                                                                                       `"L": "" is not the name`,
+		`{"track_dir": "t", "state_dir": "s", "credential_variables": [{"label": "L", "user": "U", "password": "my pw"}]}`:                                                                  `"my pw" is not the name`,
+		`{"track_dir": "t", "state_dir": "s", "credential_variables": [{"label": "L", "machine": "vega", "user": "U", "password": "P"}]}`:                                                   "only kvm-host",
 	} {
 		if _, err := parse(strings.NewReader(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s gives %v", body, err)

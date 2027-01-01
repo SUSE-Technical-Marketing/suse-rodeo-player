@@ -139,11 +139,6 @@ type (
 		Seconds  float64    `json:"seconds"`
 		Output   *string    `json:"output,omitempty"`
 	}
-	credential struct {
-		Label    string `json:"label"`
-		User     string `json:"user"`
-		Password string `json:"password"`
-	}
 )
 
 var (
@@ -379,19 +374,23 @@ func (p *player) tabURL(t track.Tab) string {
 	return ""
 }
 
-// credentials are what the student logs in to the products with.
-func (p *player) credentials() []credential {
-	list := []credential{}
-	if p.cfg.CredentialsFile == "" {
-		return list
+// credentials are what the student logs in to the products with: those that the
+// installer knew, then those that the track's scripts made up.
+func (p *player) credentials() []runner.Credential {
+	list := []runner.Credential{}
+	if p.cfg.CredentialsFile != "" {
+		raw, err := os.ReadFile(p.cfg.CredentialsFile)
+		if err == nil {
+			err = json.Unmarshal(raw, &list)
+		}
+		if err != nil {
+			slog.Warn("no credentials to show", "error", err)
+			list = []runner.Credential{}
+		}
 	}
-	raw, err := os.ReadFile(p.cfg.CredentialsFile)
-	if err == nil {
-		err = json.Unmarshal(raw, &list)
-	}
+	set, err := p.runner.Credentials()
 	if err != nil {
-		slog.Warn("no credentials to show", "error", err)
-		return []credential{}
+		slog.Warn("no credentials from variables to show", "error", err)
 	}
-	return list
+	return append(list, set...)
 }

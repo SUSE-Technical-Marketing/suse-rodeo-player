@@ -43,14 +43,8 @@ export const useLab = defineStore("lab", () => {
     state.value = next;
   }
 
-  let credentials: Promise<Credential[]> | null = null;
-  function loadCredentials(): Promise<Credential[]> {
-    credentials ??= track(api.credentials()).catch((e: unknown) => {
-      credentials = null; // ask again next time
-      throw e;
-    });
-    return credentials;
-  }
+  /** Asked for each time: a chapter's scripts can add some. */
+  const loadCredentials = (): Promise<Credential[]> => track(api.credentials());
 
   return { state, connection, hasTrack, busy, busyLabel, primary, track, fetchState, accept, loadCredentials };
 });
