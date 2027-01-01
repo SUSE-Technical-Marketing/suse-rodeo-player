@@ -149,6 +149,8 @@ grep -qi '<h1>.*spring fair.*</h1>' ~/website/index.html || fail-message "The he
   `[[ Instruqt-Var key="KEY" hostname="MACHINE" ]]`, or "KEY not set". Without a
   `hostname` it means the lab host. A variable belongs to the machine that set it,
   and no other sees it. Only values from `suse-rodeo-player set` are for all machines.
+  The lab can also show a user and password from variables under **Credentials**: see
+  `credential_variables` in the [configuration](configuration.md).
 - **Its environment**: `_SANDBOX_ID`, and what `env_file` and `environment` in the
   configuration have for its machine. The file is read with bash before every
   script, so it may change while the lab runs. It may leave out `export`, but it has

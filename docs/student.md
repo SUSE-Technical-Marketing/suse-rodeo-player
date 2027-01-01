@@ -62,6 +62,7 @@ The arrow above the guide folds it away. A small card keeps the current step in 
 ![The guide is folded and a card shows the current step](images/folded.png)
 
 **Credentials** has the sign-ins of the lab's products, each with a button to copy it.
+A chapter can add one. The button is there once the lab has a sign-in to show.
 
 ![The credentials of a product, at the top right](images/credentials.png)
 

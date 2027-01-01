@@ -1,2 +1,4 @@
 #!/bin/bash
 [ ! -e "$HOME/slow" ] || sleep 2
+agent variable set SHOP_USER keeper
+agent variable set SHOP_PASSWORD "pw-$((400 + 56))"

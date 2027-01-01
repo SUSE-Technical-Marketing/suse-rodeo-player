@@ -76,10 +76,12 @@ type Config struct {
 	Troubleshoot bool `json:"troubleshoot"`
 	// RootTabs has terminal and editor tabs work as root, like on Instruqt, and a
 	// terminal start the command that its tab has. Without it both are the student's.
-	RootTabs        bool     `json:"root_tabs"`
-	GuideURL        string   `json:"guide_url"`
-	CredentialsFile string   `json:"credentials_file"`
-	LabTabs         []LabTab `json:"lab_tabs"`
+	RootTabs        bool   `json:"root_tabs"`
+	GuideURL        string `json:"guide_url"`
+	CredentialsFile string `json:"credentials_file"`
+	// CredentialVariables are sign-ins that the track's own scripts make up.
+	CredentialVariables []CredentialVariables `json:"credential_variables"`
+	LabTabs             []LabTab              `json:"lab_tabs"`
 }
 
 // Environment is what the scripts of a machine get besides the player's own.
@@ -95,6 +97,15 @@ type Machine struct {
 	Student string `json:"student"` // for terminal and editor tabs, with the student's key; "" = none here
 	Scripts string `json:"scripts"` // for the track's scripts, with root's key; "" = none here
 	Environment
+}
+
+// CredentialVariables name the variables that hold a sign-in to a product, and the
+// machine whose scripts set them ("" = the lab host).
+type CredentialVariables struct {
+	Label    string `json:"label"`
+	Machine  string `json:"machine"`
+	User     string `json:"user"`
+	Password string `json:"password"`
 }
 
 // LabTab is a tab of the lab itself, shown where a chapter names none.
@@ -168,6 +179,11 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("machines: %s: %w", name, err)
 		}
 	}
+	for _, v := range c.CredentialVariables {
+		if err := v.validate(c); err != nil {
+			return fmt.Errorf("credential_variables: %q: %w", v.Label, err)
+		}
+	}
 	for _, t := range c.LabTabs {
 		if err := c.CheckTab(t.Type, t.Hostname); err != nil {
 			return fmt.Errorf("lab_tabs: %s: %w", t.Title, err)
@@ -193,6 +209,21 @@ func (m *Machine) validate(name, host string) error {
 		return fmt.Errorf("scripts: %q is not [user@]host", m.Scripts)
 	}
 	return m.Environment.validate()
+}
+
+func (v *CredentialVariables) validate(c *Config) error {
+	if v.Label == "" {
+		return errors.New("label is missing")
+	}
+	for _, name := range []string{v.User, v.Password} {
+		if !variable.MatchString(name) {
+			return fmt.Errorf("%q is not the name of a variable", name)
+		}
+	}
+	if _, known := c.Machines[v.Machine]; !known && !c.Local(v.Machine) {
+		return c.unknown(v.Machine)
+	}
+	return nil
 }
 
 func (e *Environment) validate() error {

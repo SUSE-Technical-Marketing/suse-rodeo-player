@@ -65,6 +65,22 @@ test("the credentials open from the header and close with Escape", async ({ page
   await expect(page.getByRole("dialog", { name: "Lab credentials" })).toBeHidden();
 });
 
+test("a sign-in that a chapter's setup makes up is added to the credentials", async ({ page, lab }) => {
+  const dialog = page.getByRole("dialog", { name: "Lab credentials" });
+  await enterLab(page, lab);
+  await page.locator("#credsBtn").click();
+  await expect(dialog).toContainText("pw-123");
+  await expect(dialog).not.toContainText("Shop");
+  await page.keyboard.press("Escape");
+  lab.touch("solved");
+  await page.getByRole("button", { name: "Check my work" }).first().click();
+  await page.locator("#complete").getByRole("button", { name: "Continue" }).click();
+  await page.locator("#cover .btn.primary").click();
+  await page.locator("#credsBtn").click();
+  await expect(dialog).toContainText("keeper");
+  await expect(dialog).toContainText("pw-456");
+});
+
 test.describe("without a track", () => {
   test.use({ noTrack: true });
 

@@ -32,6 +32,7 @@ unknown key is an error, so a change here needs a release of both.
 | `lab_tabs` | none | `title`, `type`, `port`, `hostname`, `path`, `cmd`: the tabs where a chapter names none |
 | `guide_url` | | a web guide, for a lab without chapters |
 | `credentials_file` | none | `[{"label", "user", "password"}]` for the products |
+| `credential_variables` | none | `[{"label", "machine", "user", "password"}]`, for sign-ins that the track's scripts make up: `user` and `password` are names of variables that scripts on `machine` set (without it: on the lab host). Shown after those of `credentials_file`, each once both its variables have a value |
 
 `auth_file` is `{"secret": 64 hexadecimal digits, "token": text}`. The student's
 link is `https://<public_name>/enter?t=<token>`, with `public_port` after the name when
