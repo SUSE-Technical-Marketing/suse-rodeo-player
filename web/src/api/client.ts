@@ -21,9 +21,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   throw new ApiError(res.status, body.error ?? `the lab answered with error ${res.status}`);
 }
 
+/** Without a language the player goes by what the browser asks for. */
+const inLanguage = (path: string, language: string | null) => (language ? `${path}?language=${encodeURIComponent(language)}` : path);
+
 export const api = {
-  state: () => request<LabState>("/api/state"),
-  chapter: (index: number) => request<ChapterView>(`/api/chapter/${index}`),
+  state: (language: string | null) => request<LabState>(inLanguage("/api/state", language)),
+  chapter: (index: number, language: string | null) => request<ChapterView>(inLanguage(`/api/chapter/${index}`, language)),
   health: () => request<Health>("/api/health"),
   credentials: async () => (await request<{ credentials: Credential[] }>("/api/credentials")).credentials,
   troubleshooting: () => request<Troubleshooting>("/api/troubleshoot"),

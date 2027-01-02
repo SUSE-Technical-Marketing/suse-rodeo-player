@@ -45,7 +45,7 @@ function pick(index: number): void {
       <li v-for="c in items" :key="c.index">
         <button type="button" :class="[c.status, { viewing: c.index === shown }]" @click="pick(c.index)">
           <span class="n"><AppIcon v-if="c.status === 'done'" name="check" /><template v-else>{{ c.index + 1 }}</template></span>
-          <span>{{ c.name }}</span>
+          <span :lang="lab.state!.language">{{ c.name }}</span>
           <span class="hint">
             <template v-if="c.status === 'ahead'"><AppIcon name="lock" /><span class="sr">{{ STATUS_HINT.ahead }}</span></template>
             <template v-else>{{ STATUS_HINT[c.status] }}</template>

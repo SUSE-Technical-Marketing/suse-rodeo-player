@@ -41,8 +41,8 @@ watch(blocked, async (is) => {
     <div class="wrap">
       <div class="col">
         <span class="eyebrow">Chapter {{ chapter.number ?? chapter.index + 1 }}</span>
-        <h2 id="coverTitle">{{ chapterName(chapter) }}</h2>
-        <p v-if="chapter.teaser" class="lead">{{ chapter.teaser }}</p>
+        <h2 id="coverTitle" :lang="chapter.language">{{ chapterName(chapter) }}</h2>
+        <p v-if="chapter.teaser" class="lead" :lang="chapter.language">{{ chapter.teaser }}</p>
         <div class="stats">
           <div><span>Your mission</span><span>{{ taskCount(chapter.steps) }}</span></div>
           <div v-if="level"><span>Level</span><span>{{ level }}</span></div>
@@ -54,7 +54,7 @@ watch(blocked, async (is) => {
           <button v-else-if="story" type="button" class="linkbtn" @click="session.leaveCover">Skip the story, show me the tasks</button>
         </div>
         <StatusCard v-if="failed" kind="bad" title="The setup of this chapter failed" :detail="why" />
-        <TrackContent v-if="story" class="story" :html="story" />
+        <TrackContent v-if="story" class="story" :lang="chapter.language" :html="story" />
       </div>
     </div>
   </section>

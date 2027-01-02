@@ -46,13 +46,13 @@ onMounted(() => go.value?.focus({ preventScroll: true }));
           <span class="big"><AppIcon name="check" /></span>
           <div>
             <span class="eyebrow">{{ wholeTrack ? "Track complete" : `Chapter ${chapter.index + 1} complete` }}</span>
-            <h2 id="completeTitle">{{ wholeTrack ? lab.state!.title : chapterName(chapter) }}</h2>
+            <h2 id="completeTitle" :lang="wholeTrack ? undefined : chapter.language">{{ wholeTrack ? lab.state!.title : chapterName(chapter) }}</h2>
           </div>
         </div>
         <div class="grid">
           <div>
             <p class="label">What you did</p>
-            <ul class="did">
+            <ul class="did" :lang="chapter.language">
               <li v-for="(line, i) in done" :key="i" :class="{ skipped: line.skipped }">
                 <AppIcon :name="line.skipped ? 'skipped' : 'check'" /><span>{{ line.text }}</span>
                 <span v-if="line.skipped" class="tag">skipped</span>
@@ -61,10 +61,10 @@ onMounted(() => go.value?.focus({ preventScroll: true }));
           </div>
           <div v-if="next">
             <p class="label">Up next</p>
-            <span class="next">{{ next.index + 1 }} · {{ chapterName(next) }}</span>
+            <span class="next" :lang="lab.state!.language">{{ next.index + 1 }} · {{ chapterName(next) }}</span>
           </div>
         </div>
-        <div v-if="wrapUp.length" class="why">
+        <div v-if="wrapUp.length" class="why" :lang="chapter.language">
           <details v-for="(s, i) in wrapUp" :key="i" :open="i === 0 && s.why">
             <summary>{{ s.title }}</summary>
             <TrackContent :html="s.html" />

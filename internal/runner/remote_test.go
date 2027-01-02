@@ -345,7 +345,7 @@ func TestEachMachineHasItsVariables(t *testing.T) {
 		t.Errorf("another machine's variable: %+v", run[0])
 	}
 	l.Chapters[0].Body = `[[ Instruqt-Var key="NAME" hostname="kvm-host" ]], [[ Instruqt-Var key="NAME" ]], [[ Instruqt-Var key="NAME" hostname="vega" ]], [[ Instruqt-Var key="ONLY_host" hostname="vega" ]], [[ Instruqt-Var key="LAB" hostname="vega" ]]`
-	text, err := l.Render(0)
+	text, err := l.Render(&l.Chapters[0])
 	if text = regexp.MustCompile("<[^>]*>").ReplaceAllString(text, ""); err != nil || text != "host, host, vega, ONLY_host not set, all" {
 		t.Error(text, err)
 	}

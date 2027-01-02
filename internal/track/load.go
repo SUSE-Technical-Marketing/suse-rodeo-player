@@ -39,6 +39,7 @@ type Chapter struct {
 	Title      string
 	Teaser     string
 	Difficulty string
+	Language   string // of its texts, such as en
 	Tabs       []Tab
 	Body       string
 	Scripts    map[Kind][]Script
@@ -146,7 +147,7 @@ func loadChapter(path string) (*Chapter, error) {
 	}
 	c := &Chapter{
 		Slug: meta.text("slug"), Title: meta.text("title"), Teaser: meta.text("teaser"),
-		Difficulty: meta.text("difficulty"), Body: body, Scripts: map[Kind][]Script{},
+		Difficulty: meta.text("difficulty"), Language: Original, Body: body, Scripts: map[Kind][]Script{},
 	}
 	for _, t := range meta.list("tabs") {
 		tab := Tab{Title: t.text("title"), Type: t.text("type"), Hostname: t.text("hostname"), Path: t.text("path"), URL: t.text("url"), NewWindow: t.text("new_window") == "true",
