@@ -124,13 +124,13 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 	case p == "/healthz":
 		send(w, http.StatusOK, "text/plain", []byte("ok\n"))
 	case p == "/api/state":
-		reply(w, http.StatusOK, s.state())
+		reply(w, http.StatusOK, s.state(s.translations.pick(r)))
 	case p == "/api/health":
 		reply(w, http.StatusOK, s.health.get())
 	case p == "/api/credentials":
 		reply(w, http.StatusOK, map[string]any{"credentials": s.credentials()})
 	case strings.HasPrefix(p, "/api/chapter/"):
-		s.getChapter(w, strings.TrimPrefix(p, "/api/chapter/"))
+		s.getChapter(w, strings.TrimPrefix(p, "/api/chapter/"), s.translations.pick(r))
 	case p == terminalPath:
 		s.terminal(w, r)
 	case p == troubleshootPath || strings.HasPrefix(p, troubleshootPath+"/"):
@@ -144,13 +144,13 @@ func (s *server) get(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) getChapter(w http.ResponseWriter, number string) {
+func (s *server) getChapter(w http.ResponseWriter, number, lang string) {
 	index, err := strconv.Atoi(number)
 	if err != nil {
 		fail(w, http.StatusNotFound, errNoChapter.Error())
 		return
 	}
-	switch view, err := s.chapter(index); {
+	switch view, err := s.chapter(index, lang); {
 	case errors.Is(err, errNoChapter):
 		fail(w, http.StatusNotFound, err.Error())
 	case err != nil:

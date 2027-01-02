@@ -57,7 +57,7 @@ mise run dev         # in another terminal: the page with live reload; open its 
 ```text
 cmd/suse-rodeo-player/  the command line
 internal/config/        the configuration file
-internal/track/         reads chapters; variables, buttons and outline of their text
+internal/track/         reads chapters and their translations; variables, buttons and outline of their text
 internal/runner/        runs a track's scripts, here and on other machines, and keeps the student's place
 internal/machine/       the ssh command line
 internal/front/         the front door: Caddy and its settings

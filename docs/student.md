@@ -68,6 +68,8 @@ A chapter can add one. The button is there once the lab has a sign-in to show.
 
 - **The chapter menu** goes back to read an earlier chapter; the lab stays where it is.
   It also skips ahead: the page asks first, then solves the chapters in between.
+- **The globe** changes the language of the guide, in a track that has more than one. The
+  lab, the terminals and the steps already done stay as they are.
 - **Lab healthy** says when a part of the lab stops answering.
 - **The round button** at the top right changes between light, dark and the system's own.
 

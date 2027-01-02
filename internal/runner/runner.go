@@ -368,13 +368,13 @@ func (r *Runner) Credentials() ([]Credential, error) {
 	return list, nil
 }
 
-// Render gives a chapter's text for the page.
-func (r *Runner) Render(chapter int) (string, error) {
+// Render gives a chapter's text for the page. It may be one in another language.
+func (r *Runner) Render(chapter *track.Chapter) (string, error) {
 	value, err := r.lookup()
 	if err != nil {
 		return "", err
 	}
-	return track.Render(r.Chapters[chapter].Body, value, r.cfg.TabURL), nil
+	return track.Render(chapter.Body, value, r.cfg.TabURL), nil
 }
 
 // chapter gives the chapter with that index, or the track's own scripts.

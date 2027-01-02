@@ -48,6 +48,10 @@ export interface LabState {
   /** Another one after a reset or with another track, at the same address. */
   lab: string;
   title: string;
+  /** Of the chapters' titles. */
+  language: string;
+  /** To choose from; none when the track has one. */
+  languages: string[];
   chapters: ChapterSummary[];
   current: number;
   entered: boolean;
@@ -112,6 +116,8 @@ export interface Step {
 
 export interface ChapterView extends ChapterSummary {
   teaser: string;
+  /** Of this text: another than asked for when the chapter is not translated. */
+  language: string;
   tabs: LabTab[];
   sections: Section[];
   steps: Step[];

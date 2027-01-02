@@ -7,7 +7,7 @@ export function labState(over: Partial<LabState>): LabState {
     index, name, title: name, number: index + 1, difficulty: "", check: index === 0,
   }));
   return {
-    lab: "a", title: "Lab", chapters, current: 0, entered: true, completed: [], skipped: [], readable: 0,
+    lab: "a", title: "Lab", language: "en", languages: [], chapters, current: 0, entered: true, completed: [], skipped: [], readable: 0,
     busy: null, busy_seconds: 0, busy_script: null, last: null, tabs: [], guide_url: "", credentials: false,
     prepared: true, machines: [], setup: over.entered === false ? "waiting" : "done", troubleshoot: false, ...over,
   };

@@ -23,6 +23,13 @@ export const usePreferences = defineStore("preferences", () => {
     else document.documentElement.dataset["theme"] = theme.value;
   }
 
+  /** Of the track's texts; null: what the browser asks for. */
+  const language = ref(storage.get("rodeo-language"));
+  function setLanguage(code: string): void {
+    language.value = code;
+    storage.set("rodeo-language", code);
+  }
+
   const guideFolded = ref(storage.get("rodeo-guide") === "folded");
   function foldGuide(folded: boolean): void {
     guideFolded.value = folded;
@@ -42,5 +49,5 @@ export const usePreferences = defineStore("preferences", () => {
     storage.set("rodeo-float", small ? "mini" : null);
   }
 
-  return { theme, dark, nextTheme, guideFolded, foldGuide, guideWidth, resizeGuide, smallCard, shrinkCard };
+  return { theme, dark, nextTheme, language, setLanguage, guideFolded, foldGuide, guideWidth, resizeGuide, smallCard, shrinkCard };
 });

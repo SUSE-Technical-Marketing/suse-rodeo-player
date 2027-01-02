@@ -24,9 +24,10 @@ import (
 // player is the lab as the page sees it: the runner, the one move that may be
 // under way, and how the last one ended.
 type player struct {
-	cfg    *config.Config
-	runner *runner.Runner
-	health *health
+	cfg          *config.Config
+	runner       *runner.Runner
+	health       *health
+	translations *translations
 
 	mu      sync.Mutex
 	busy    string // the move under way
@@ -48,7 +49,7 @@ func newPlayer(cfg *config.Config) (*player, error) {
 	if err := r.Keep(); err != nil { // or a restart would look like another lab
 		return nil, err
 	}
-	p := &player{cfg: cfg, runner: r, pos: r.Position()}
+	p := &player{cfg: cfg, runner: r, pos: r.Position(), translations: loadTranslations(cfg.TrackDir, r.Chapters)}
 	p.health = &health{player: p, probe: probe}
 	r.Changed = func() {
 		pos := r.Position()
@@ -77,6 +78,8 @@ type (
 	stateView struct {
 		Lab         string           `json:"lab"`
 		Title       string           `json:"title"`
+		Language    string           `json:"language"`  // of what follows
+		Languages   []string         `json:"languages"` // to choose from; none when there is one
 		Chapters    []chapterSummary `json:"chapters"`
 		Current     int              `json:"current"`
 		Entered     bool             `json:"entered"`
@@ -114,6 +117,8 @@ type (
 		Body   string    `json:"body"`
 		Tabs   []tabView `json:"tabs"`
 		Teaser string    `json:"teaser"`
+		// Language is not the one asked for when this chapter is not translated.
+		Language string `json:"language"`
 		track.Outline
 	}
 	tabView struct {
@@ -216,10 +221,10 @@ func readable(pos runner.Position) int {
 	return slices.Max(append([]int{pos.Current}, pos.Completed...))
 }
 
-func (p *player) state() stateView {
+func (p *player) state(lang string) stateView {
 	pos, busy, started, last := p.now()
 	v := stateView{
-		Lab: pos.Lab, Title: p.cfg.Title, Chapters: []chapterSummary{}, Current: pos.Current, Entered: pos.Entered,
+		Lab: pos.Lab, Title: p.cfg.Title, Language: lang, Languages: p.translations.codes, Chapters: []chapterSummary{}, Current: pos.Current, Entered: pos.Entered,
 		Completed: notNil(pos.Completed), Skipped: notNil(pos.Skipped), Readable: readable(pos), Last: last,
 		Tabs: p.tabs(pos.Current), GuideURL: p.cfg.GuideURL, Credentials: len(p.credentials()) > 0,
 		Prepared: pos.Prepared, Machines: []machineSetup{}, Setup: chapterSetup(pos, busy), Troubleshoot: p.cfg.Troubleshoot,
@@ -227,8 +232,9 @@ func (p *player) state() stateView {
 	for _, m := range pos.Machines {
 		v.Machines = append(v.Machines, machineSetup{m.Name, setupOf(m, busy)})
 	}
-	for i := range p.runner.Chapters {
-		v.Chapters = append(v.Chapters, summary(&p.runner.Chapters[i]))
+	chapters := p.chapters(lang)
+	for i := range chapters {
+		v.Chapters = append(v.Chapters, summary(&chapters[i]))
 	}
 	if busy != "" {
 		v.Busy = &busy
@@ -281,17 +287,21 @@ func summary(c *track.Chapter) chapterSummary {
 
 var errNoChapter = errors.New("chapter not available")
 
-func (p *player) chapter(index int) (*chapterView, error) {
+func (p *player) chapter(index int, lang string) (*chapterView, error) {
 	pos, _, _, _ := p.now()
 	if index < 0 || index > readable(pos) || index >= len(p.runner.Chapters) {
 		return nil, errNoChapter
 	}
-	c := &p.runner.Chapters[index]
-	body, err := p.runner.Render(index)
+	c := &p.chapters(lang)[index]
+	body, err := p.runner.Render(c)
 	if err != nil {
 		return nil, err
 	}
-	return &chapterView{summary(c), body, p.tabs(index), track.PlainText(c.Teaser), track.NewOutline(body)}, nil
+	tabs := p.tabs(index)
+	for i, t := range c.Tabs {
+		tabs[i].Title = t.Title
+	}
+	return &chapterView{summary(c), body, tabs, track.PlainText(c.Teaser), c.Language, track.NewOutline(body)}, nil
 }
 
 // labTabs are a chapter's tabs, or the lab's own where it names none.

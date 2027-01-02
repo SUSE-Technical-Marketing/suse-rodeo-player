@@ -50,6 +50,8 @@ export const useSession = defineStore("session", () => {
   let ownMove = false;
   // Scripts ran since the chapter's text was read.
   let staleText = false;
+  // What is on screen was read in another language.
+  let otherLanguage = false;
   let queue: Promise<void> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,9 +87,23 @@ export const useSession = defineStore("session", () => {
       }
     }
     await showNextScreen(prev, next);
+    // When one of these fails, it is done again after the next look at the lab.
+    if (otherLanguage) await translate();
     if (next.busy || !staleText) return;
-    await guide.reread(); // when it fails, again after the next look at the lab
+    await guide.reread();
     staleText = false;
+  }
+
+  /** The texts on screen in the language of now. */
+  async function translate(): Promise<void> {
+    const { language } = preferences;
+    await guide.reread();
+    const shown = screen.value;
+    if (shown?.name === "complete") {
+      const chapter = await lab.fetchChapter(shown.chapter.index);
+      if (screen.value === shown) screen.value = { ...shown, chapter };
+    }
+    if (language === preferences.language) otherLanguage = false;
   }
 
   function finished(state: LabState, seenHappening: boolean): void {
@@ -125,7 +141,7 @@ export const useSession = defineStore("session", () => {
       coverSeen: progress.coverSeen(state.current),
     });
     if (next?.name === "complete") {
-      const chapter = await lab.track(api.chapter(next.chapter));
+      const chapter = await lab.fetchChapter(next.chapter);
       const wholeTrack = trackDone(state) && next.chapter === state.chapters.length - 1;
       screen.value = { name: "complete", chapter, wholeTrack };
     } else if (next?.name === "cover") {
@@ -201,6 +217,13 @@ export const useSession = defineStore("session", () => {
     }
   }
 
+  /** At any moment: nothing in the lab depends on the language. */
+  function setLanguage(code: string): void {
+    preferences.setLanguage(code);
+    otherLanguage = true;
+    void refresh();
+  }
+
   function askSkip(index: number): void {
     if (lab.busy) return;
     skipTarget.value = index;
@@ -242,6 +265,6 @@ export const useSession = defineStore("session", () => {
 
   return {
     screen, notice, error, skipTarget,
-    start, run, goTo, askSkip, answerSkip, showCover, leaveLobby, leaveCover, leaveComplete,
+    start, run, goTo, setLanguage, askSkip, answerSkip, showCover, leaveLobby, leaveCover, leaveComplete,
   };
 });

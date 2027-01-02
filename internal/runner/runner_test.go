@@ -247,7 +247,7 @@ func TestWhatAScriptGets(t *testing.T) {
 	if pwd, _ := os.ReadFile(l.dir + "/home/pwd"); string(pwd) != l.dir+"/track/01-c1\n" {
 		t.Errorf("runs in %s", pwd)
 	}
-	if text, err := l.Render(0); err != nil || !strings.Contains(text, "192.0.2.10") {
+	if text, err := l.Render(&l.Chapters[0]); err != nil || !strings.Contains(text, "192.0.2.10") {
 		t.Error(text, err)
 	}
 	if v, err := l.Variables(); err != nil || v["_SANDBOX_ID"] != "box" {

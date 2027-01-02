@@ -8,6 +8,7 @@ import ChapterMenu from "./ChapterMenu.vue";
 import ChapterTrail from "./ChapterTrail.vue";
 import CredentialsPopover from "./CredentialsPopover.vue";
 import HealthIndicator from "./HealthIndicator.vue";
+import LanguageMenu from "./LanguageMenu.vue";
 import ThemeButton from "./ThemeButton.vue";
 import TroubleshootButton from "./TroubleshootButton.vue";
 
@@ -24,7 +25,7 @@ const heading = computed(() => {
   <header>
     <div id="brand">
       <span id="product">{{ lab.state!.title }}</span>
-      <h1 id="chapterTitle">{{ heading }}</h1>
+      <h1 id="chapterTitle" :lang="guide.chapter?.language">{{ heading }}</h1>
     </div>
     <div v-if="lab.hasTrack" id="trail">
       <ChapterTrail />
@@ -37,6 +38,7 @@ const heading = computed(() => {
     <HealthIndicator v-show="session.screen?.name !== 'lobby'" />
     <TroubleshootButton />
     <CredentialsPopover v-if="lab.state!.credentials" />
+    <LanguageMenu v-if="lab.state!.languages.length" />
     <ThemeButton />
   </header>
 </template>

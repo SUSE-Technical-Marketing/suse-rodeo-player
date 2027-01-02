@@ -74,6 +74,34 @@ Also in the text:
 - A `<style>` block styles the text of its chapter, and nothing else on the page. The
   fonts `SUSE` and `SUSE Mono` are there. A stylesheet from another site is not loaded.
 
+## Other languages
+
+The chapters beside the scripts are in English. A folder per other language has the texts,
+under the same names:
+
+```
+my-track/
+├── 01-your-own-page/
+│   ├── assignment.md
+│   └── check-vega
+└── languages/
+    ├── es/01-your-own-page/assignment.md
+    └── pt-br/01-your-own-page/assignment.md
+```
+
+The folder's name is the language's code in small letters, such as `es`, `pt-br` or `zh-tw`.
+The player then has a language button. It starts with the language that the browser asks
+for, and a student can choose another at any moment.
+
+- Translate the `title`, the `teaser`, the titles of the tabs and the text. Everything else,
+  scripts and pictures included, comes from the English chapter.
+- Keep the same tabs, in the same order, and the same number of steps. A chapter that is
+  missing or differs in this is shown in English, and the player's log says why.
+- The headings that make a step have translations in Italian, Portuguese, Spanish, Chinese
+  and Japanese, such as `# Tarea 1: ...`. In another language, keep `# Task 1: ...`.
+
+The player's own buttons and messages are in English only.
+
 ## The tabs
 
 | `type` | Shows | Its settings |

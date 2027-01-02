@@ -40,7 +40,7 @@ watch(() => guide.chapter?.index, () => body.value?.scrollTo(0, 0), { flush: "po
     </button>
   </GuideHead>
   <ReadingBanner v-if="guide.chapter && !guide.readingCurrent" />
-  <div id="guideBody" ref="body" tabindex="-1">
+  <div id="guideBody" ref="body" tabindex="-1" :lang="guide.chapter?.language">
     <template v-if="guide.chapter && guide.rendered">
       <TrackStyles :css="guide.rendered.css" />
       <!-- Open on the first chapter; later chapters keep it one click away. -->

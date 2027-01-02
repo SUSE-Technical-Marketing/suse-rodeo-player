@@ -37,7 +37,11 @@ export const useTabs = defineStore("tabs", () => {
   let lastTerminal = "";
   watch(active, (tab) => {
     if (tab?.type === "terminal") lastTerminal = tab.url;
-    if (tab?.url && !opened.some((o) => o.url === tab.url)) opened.push({ url: tab.url, title: tab.title, type: tab.type, new_window: tab.new_window });
+    if (!tab?.url) return;
+    const known = opened.findIndex((o) => o.url === tab.url);
+    const now = { url: tab.url, title: tab.title, type: tab.type, new_window: tab.new_window };
+    if (known < 0) opened.push(now);
+    else if (opened[known]!.title !== tab.title) opened[known] = now; // another chapter or language
   }, { immediate: true });
 
   function show(index: number): void {

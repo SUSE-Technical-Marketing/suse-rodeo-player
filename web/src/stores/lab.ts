@@ -3,12 +3,14 @@ import { computed, ref, shallowRef } from "vue";
 import { api, ApiError } from "@/api/client";
 import type { Credential, LabState } from "@/api/types";
 import * as chapters from "@/lib/chapters";
+import { usePreferences } from "./preferences";
 
 /** `expired`: the lab login ran out, only the lab link helps. */
 export type Connection = "ok" | "lost" | "expired";
 
 /** The lab as the server last described it. Read only for components. */
 export const useLab = defineStore("lab", () => {
+  const preferences = usePreferences();
   const state = shallowRef<LabState | null>(null);
   const connection = ref<Connection>("ok");
   let misses = 0;
@@ -38,7 +40,8 @@ export const useLab = defineStore("lab", () => {
   }
 
   /** Fetch the state; the caller stores it with `accept` once it has dealt with the change. */
-  const fetchState = () => track(api.state());
+  const fetchState = () => track(api.state(preferences.language));
+  const fetchChapter = (index: number) => track(api.chapter(index, preferences.language));
   function accept(next: LabState): void {
     state.value = next;
   }
@@ -46,5 +49,5 @@ export const useLab = defineStore("lab", () => {
   /** Asked for each time: a chapter's scripts can add some. */
   const loadCredentials = (): Promise<Credential[]> => track(api.credentials());
 
-  return { state, connection, hasTrack, busy, busyLabel, primary, track, fetchState, accept, loadCredentials };
+  return { state, connection, hasTrack, busy, busyLabel, primary, track, fetchState, fetchChapter, accept, loadCredentials };
 });

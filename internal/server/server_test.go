@@ -139,7 +139,7 @@ func (l *lab) moves(action, body string) stateView {
 	l.t.Helper()
 	l.wantStatus(202, l.post("/api/"+action, body))
 	for range 400 {
-		if s := l.state(); s.Busy == nil {
+		if s := l.state(track.Original); s.Busy == nil {
 			return s
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -271,13 +271,13 @@ func TestOneMoveAtATime(t *testing.T) {
 	l.wantStatus(409, l.post("/api/check", ""))
 	// The check passed: the same move is on the next chapter's setup.
 	for range 200 {
-		if r := l.state().BusyScript; r != nil && r.Kind == "setup" {
+		if r := l.state(track.Original).BusyScript; r != nil && r.Kind == "setup" {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(600 * time.Millisecond)
-	s := l.state()
+	s := l.state(track.Original)
 	if *s.Busy != "check" || s.BusyScript.Chapter != 1 || s.BusyScript.Kind != "setup" || s.BusySeconds != 1 || s.Setup != working {
 		t.Errorf("%+v %+v", s, s.BusyScript)
 	}
@@ -288,7 +288,7 @@ func TestOneMoveAtATime(t *testing.T) {
 	l.wantStatus(200, l.get("/api/chapter/1"))
 	write(t, l.dir+"/go", "")
 	l.settle()
-	if s := l.state(); s.Current != 1 || s.Setup != done || s.BusySeconds != 0 || s.BusyScript != nil {
+	if s := l.state(track.Original); s.Current != 1 || s.Setup != done || s.BusySeconds != 0 || s.BusyScript != nil {
 		t.Errorf("%+v", s)
 	}
 }
@@ -301,7 +301,7 @@ func TestTheTracksOwnSetupStartsByItself(t *testing.T) {
 	l := newLab(t, setup)
 	see := func(prepared bool, how string) {
 		t.Helper()
-		if s := l.state(); s.Prepared != prepared || len(s.Machines) != 1 || s.Machines[0] != (machineSetup{"kvm-host", how}) || s.Setup != waiting {
+		if s := l.state(track.Original); s.Prepared != prepared || len(s.Machines) != 1 || s.Machines[0] != (machineSetup{"kvm-host", how}) || s.Setup != waiting {
 			t.Errorf("%+v", s)
 		}
 	}
@@ -314,7 +314,7 @@ func TestTheTracksOwnSetupStartsByItself(t *testing.T) {
 	see(false, waiting)
 	l.begin()
 	for range 200 {
-		if l.state().Machines[0].Setup == working {
+		if l.state(track.Original).Machines[0].Setup == working {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -324,7 +324,7 @@ func TestTheTracksOwnSetupStartsByItself(t *testing.T) {
 	write(t, l.dir+"/go", "")
 	l.settle()
 	see(false, failed)
-	if s := l.state(); s.Last.Action != "prepare" || s.Last.OK || s.Last.Scripts[0].Exit != 1 {
+	if s := l.state(track.Original); s.Last.Action != "prepare" || s.Last.OK || s.Last.Scripts[0].Exit != 1 {
 		t.Errorf("%+v", s.Last)
 	}
 	// After a failure only someone who asks for it gets another try.
@@ -456,7 +456,7 @@ func TestALabWithoutChapters(t *testing.T) {
 		write(t, dir+"/empty/README.md", "")
 		write(t, dir+"/credentials.json", `[{"label": "Rancher", "user": "admin", "password": "pw"}]`)
 	})
-	s := l.state()
+	s := l.state(track.Original)
 	if s.Chapters == nil || len(s.Chapters) != 0 || s.GuideURL == "" || !s.Credentials || len(s.Tabs) != 2 || s.Tabs[0].URL != "https://hv.lab.example/" {
 		t.Errorf("%+v", s)
 	}
@@ -489,7 +489,7 @@ func TestCredentialsFromVariables(t *testing.T) {
 		if got := l.get("/api/credentials").Body.String(); got != `{"credentials":[`+list+`]}` {
 			t.Error(got)
 		}
-		if got := l.state().Credentials; got != (list != "") {
+		if got := l.state(track.Original).Credentials; got != (list != "") {
 			t.Errorf("credentials: %v in the state", got)
 		}
 	}
@@ -665,7 +665,7 @@ func TestTheLock(t *testing.T) {
 
 // settle waits for the move that was just started.
 func (l *lab) settle() {
-	for l.state().Busy != nil {
+	for l.state(track.Original).Busy != nil {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
@@ -777,5 +777,58 @@ func TestProbeOfASiteWithItsOwnName(t *testing.T) {
 	defer ingress.Close()
 	if !probe(config.Probe{Address: ingress.URL, Host: "harbor.lan", TLS: "harbor.lan"}) || asked != "harbor.lan harbor.lan/login" {
 		t.Error("asked for", asked)
+	}
+}
+
+func TestLanguages(t *testing.T) {
+	const front = "---\ntitle: %s\ntabs: [{title: H, type: service}, {title: Consola, type: terminal}, {title: F, type: code}]\n---\n%s\n"
+	l := newLab(t, func(dir string, _ *config.Config) {
+		for _, lang := range []string{"es", "pt-br", "zh", "zh-tw"} {
+			write(t, dir+"/track/languages/"+lang+"/01-one/assignment.md", fmt.Sprintf(front, "In "+lang, `Hola [[ Instruqt-Var key="PW" hostname="kvm-host" ]]`))
+		}
+	})
+	if err := l.runner.SetVariables(map[string]string{"PW": "pw-1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ query, accept, want string }{
+		{"", "", "en"},
+		{"", "es-MX,es;q=0.9,en;q=0.8", "es"},
+		{"", "en-GB,en;q=0.9,es;q=0.8", "en"},
+		{"", "nl,en;q=0.5,es;q=0.4", "en"},
+		{"", "nl", "en"},
+		{"", "pt-BR", "pt-br"},
+		{"", "zh-CN", "zh"},
+		{"", "zh-TW,zh;q=0.9", "zh-tw"},
+		{"", "zh-HK", "zh-tw"},
+		{"", "%$;;", "en"},
+		{"?language=es", "en", "es"},
+		{"?language=en", "es", "en"},
+		{"?language=xx", "es", "es"}, // chosen in an earlier lab at this address
+	} {
+		s := l.wantStatus(200, l.do("GET", "/api/state"+c.query, "", "Accept-Language", c.accept)).json()
+		title := s["chapters"].([]any)[0].(map[string]any)["title"]
+		if s["language"] != c.want || (title == "Chapter 1") != (c.want == "en") || len(s["languages"].([]any)) != 5 {
+			t.Errorf("%+v: %v, %v, %v", c, s["language"], title, s["languages"])
+		}
+	}
+	c := l.wantStatus(200, l.get("/api/chapter/0?language=es")).json()
+	tab := c["tabs"].([]any)[1].(map[string]any)
+	if c["language"] != "es" || !strings.Contains(fmt.Sprint(c["body"]), "Hola") || !strings.Contains(fmt.Sprint(c["body"]), "pw-1") || tab["title"] != "Consola" || tab["url"] != "/terminal/" || c["check"] != true {
+		t.Error(c)
+	}
+	write(t, l.dir+"/ok-1", "")
+	l.moves("enter", "")
+	l.moves("check", "")
+	if c := l.wantStatus(200, l.get("/api/chapter/1?language=es")).json(); c["language"] != "en" || c["title"] != "Chapter 2" {
+		t.Error(c)
+	}
+	l.wantStatus(404, l.get("/api/chapter/2?language=es"))
+}
+
+func TestOneLanguage(t *testing.T) {
+	l := newLab(t, nil)
+	s := l.wantStatus(200, l.do("GET", "/api/state?language=es", "", "Accept-Language", "es")).json()
+	if s["language"] != "en" || len(s["languages"].([]any)) != 0 {
+		t.Error(s["language"], s["languages"])
 	}
 }
